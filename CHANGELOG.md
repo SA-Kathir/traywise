@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1 (2026-12-27)
+
+Mostly fixes: a freeze, settings that wouldn't save, and a few wrong readings, plus less work while the panel is closed.
+
+- **Freeze when switching off a module.** Switching off Keep awake while it was keeping the PC awake, or Audio devices while the microphones were muted, could freeze Traywise for good.
+- **Settings.** If another app already used the shortcut that opens Traywise (Ctrl+Alt+T unless you changed it), no setting could be saved, and first-run setup went back to its first step. Everything else now saves as usual, and the shortcut starts working at the next save once the other app lets go of it.
+- **Power.** Energy saver no longer shows as off on PCs where Windows doesn't announce that you've switched it on by hand, and it's read again each time the panel opens.
+- **Focus.**
+  - Quitting Traywise or installing an update during a cycle no longer leaves Do not disturb on.
+  - The long rest box can be cleared to type a new length.
+- **Audio devices.** Mute all reaches every microphone, even when one of them fails.
+- **Volume mixer.** A new app no longer shows up with the name and icon of one that has closed.
+- **Volume and Brightness.** The 2×2 dial and the sliders work from the keyboard: Tab to them, then the arrow keys, PageUp / PageDown, Home and End.
+- **Keep awake.** The 2×2 tile now says the right thing in Plugged in and Docked modes, like the smaller sizes.
+- **Edit mode.** Removing two tiles quickly no longer brings the first one back.
+- **Lighter.**
+  - Focus, Keep awake and Now playing no longer redraw every second while the panel is closed.
+  - Opening from the screen edge reads your screens, Wi-Fi and Bluetooth once instead of twice, and resting on the edge in a fullscreen game no longer wakes the panel.
+
 ## 0.4.0 (2026-11-14)
 
 Two big things: the **Glass** look, and widgets that are nicer to use (dials, sliders, and a gallery for choosing a tile's size and look). Plus GPU, refresh rate, hotspot and airplane tiles, and Traywise now works on every screen.
