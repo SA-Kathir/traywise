@@ -601,6 +601,10 @@
 .look-dot .fader.main {
   border-color: var(--tw-accent-base);
 }
+/* A brightness fader's icon isn't a button: give it the height Dot's buttons have. */
+.look-dot .fader-icon {
+  min-height: 32px;
+}
 .look-dot .fader-track {
   overflow: visible;
   background: none;
