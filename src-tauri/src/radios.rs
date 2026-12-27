@@ -1,6 +1,8 @@
 //! Windows' Wi-Fi and Bluetooth radios, shared by the Wi-Fi and Bluetooth modules, and the
 //! Windows Settings pages they link to.
 
+use std::sync::Mutex;
+
 use serde::Deserialize;
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
 use windows::Win32::System::Com::CoIncrementMTAUsage;
@@ -58,17 +60,35 @@ pub fn airplane_mode() -> Option<bool> {
     any.then_some(true)
 }
 
-/// Turns airplane mode on (every radio off) or off (every radio on), like Windows' own toggle.
+/// The names of the radios that were on when Traywise switched airplane mode on. Empty when it didn't.
+static WERE_ON: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Whether switching airplane mode off switches this radio on: those that were on before, or every one
+/// when Traywise doesn't know (it was switched on in Windows, or before a restart).
+fn comes_back(name: &str, were_on: &[String]) -> bool {
+    were_on.is_empty() || were_on.iter().any(|n| n == name)
+}
+
+/// Turns airplane mode on (every radio off) or off (the radios that were on before), like Windows' own toggle.
 pub fn set_airplane_mode(on: bool) -> Result<(), String> {
     let set = || -> windows::core::Result<Result<(), String>> {
         if Radio::RequestAccessAsync()?.join()? != RadioAccessStatus::Allowed {
             return Ok(Err("Windows won't let apps switch radios (Settings › Privacy › Radios)".into()));
         }
-        for r in Radio::GetRadiosAsync()?.join()? {
+        let radios: Vec<Radio> = Radio::GetRadiosAsync()?.join()?.into_iter().collect();
+        let name = |r: &Radio| r.Name().map(|n| n.to_string()).unwrap_or_default();
+        let mut were_on = WERE_ON.lock().unwrap();
+        if on {
+            *were_on = radios.iter().filter(|r| r.State() == Ok(RadioState::On)).map(name).collect();
+        }
+        for r in radios.iter().filter(|r| on || comes_back(&name(r), &were_on)) {
             let status = r.SetStateAsync(if on { RadioState::Off } else { RadioState::On })?.join()?;
             if status != RadioAccessStatus::Allowed {
                 return Ok(Err(format!("Windows refused ({status:?})")));
             }
+        }
+        if !on {
+            were_on.clear();
         }
         Ok(Ok(()))
     };
@@ -106,4 +126,15 @@ pub fn open_settings(page: SettingsPage) {
         SettingsPage::EnergySaver => w!("ms-settings:batterysaver"),
     };
     unsafe { ShellExecuteW(None, &HSTRING::from("open"), uri, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn airplane_mode_off_brings_back_what_was_on() {
+        let wifi = ["Wi-Fi".to_string()];
+        assert!(super::comes_back("Wi-Fi", &wifi));
+        assert!(!super::comes_back("Bluetooth", &wifi), "it was off before");
+        assert!(super::comes_back("Bluetooth", &[]), "not known: every radio");
+    }
 }
