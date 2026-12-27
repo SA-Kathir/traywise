@@ -112,15 +112,29 @@ pub fn set_keep_awake(app: &AppHandle, line: Option<String>) {
     update(app, |status| status.awake = line);
 }
 
-/// Redraws the icon and tooltip, only when something changed. Called from the modules' threads.
+/// Notes a change and has the icon, tooltip and menu redrawn, only when something changed. Called from the
+/// modules' threads, which must never wait for the main thread: it may be waiting for them to stop. (Every
+/// tray and menu call made on another thread does wait for it.) So the redraw is only queued here. On the
+/// main thread itself it happens at once.
 fn update(app: &AppHandle, change: impl FnOnce(&mut Status)) {
-    let (Some(state), Some(tray)) = (app.try_state::<Mutex<Status>>(), app.tray_by_id(ID)) else { return };
-    let mut status = state.lock().unwrap();
-    let before = status.clone();
-    change(&mut status);
-    if *status == before {
-        return;
+    let Some(state) = app.try_state::<Mutex<Status>>() else { return };
+    {
+        let mut status = state.lock().unwrap();
+        let before = status.clone();
+        change(&mut status);
+        if *status == before {
+            return;
+        }
     }
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || redraw(&app2));
+}
+
+/// Draws the status as it is now, not as it was when the redraw was queued, so the last one to run always
+/// shows the latest. Main thread only. Works on a copy, so nothing waits for the tray with the lock held.
+fn redraw(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(ID) else { return };
+    let status = app.state::<Mutex<Status>>().lock().unwrap().clone();
     let _ = tray.set_menu(menu(app, &status).ok());
     let mut tooltip = String::from("Traywise");
     if status.mics_muted {

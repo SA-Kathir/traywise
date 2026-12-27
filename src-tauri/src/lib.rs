@@ -145,8 +145,15 @@ pub fn run() {
             shell::panel::autotest(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        // Quitting or Windows shutting down or signing out. Installing an update never gets here
+        // (see `updater::check`).
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                modules::focus::leaving(app);
+            }
+        });
 }
 
 #[cfg(test)]

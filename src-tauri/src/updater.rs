@@ -12,6 +12,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::modules::focus;
 use crate::settings::SettingsState;
 
 const INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -45,7 +46,13 @@ pub fn check(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let update = match app.updater() {
+        // Starting the installer ends the process at once, so what has to happen on exit happens here.
+        let leaving = app.clone();
+        let updater = app.updater_builder().on_before_exit(move || {
+            focus::leaving(&leaving);
+            leaving.cleanup_before_exit(); // what the plugin does when no hook is set
+        });
+        let update = match updater.build() {
             Ok(updater) => updater.check().await,
             Err(e) => Err(e),
         };
@@ -93,6 +100,7 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
     let (mut got, mut last) = (0u64, 0u8);
     let _ = UpdateProgress(0).emit(&app);
     let done = app.clone();
+    let stayed = app.clone();
     update
         .download_and_install(
             move |chunk, total| {
@@ -108,5 +116,8 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
             },
         )
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            focus::stayed(&stayed);
+            e.to_string()
+        })
 }

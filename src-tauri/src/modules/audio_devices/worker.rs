@@ -162,7 +162,8 @@ impl Mics {
                 let events: IAudioEndpointVolumeCallback = Notify(self.tx.clone()).into();
                 unsafe { endpoint.RegisterControlChangeNotify(&events)? };
                 if self.follow {
-                    unsafe { endpoint.SetMute(true, ptr::null())? };
+                    // Only logged: this microphone is still tracked and the rest still get their turn.
+                    report(unsafe { endpoint.SetMute(true, ptr::null()) });
                 }
                 self.list.insert(id.clone(), Mic { endpoint, events });
             }
@@ -182,9 +183,10 @@ impl Mics {
         Some(muted)
     }
 
-    /// Windows then reports each change, which refreshes.
+    /// Windows then reports each change, which refreshes. Tries every microphone, even after one fails (one
+    /// just disconnecting, say), then returns the first failure.
     fn set_muted(&self, muted: bool) -> Result<()> {
-        self.list.values().try_for_each(|m| unsafe { m.endpoint.SetMute(muted, ptr::null()) })
+        self.list.values().map(|m| unsafe { m.endpoint.SetMute(muted, ptr::null()) }).fold(Ok(()), Result::and)
     }
 }
 

@@ -3,7 +3,8 @@
 //!
 //! No thread of its own. While the module is on, Windows calls back (on its own threads) when the
 //! power mode or Energy saver changes, the PC is plugged in or unplugged, or the battery level moves
-//! by a percent; each callback reads the state again and sends it to the UI.
+//! by a percent; each callback reads the state again and sends it to the UI. Not every PC reports
+//! Energy saver being switched by hand, so the state is also read each time the panel opens.
 
 use std::ffi::c_void;
 use std::ptr;
@@ -92,12 +93,14 @@ fn read() -> PowerState {
         };
         (read == 0).then_some(percent.min(100) as u8)
     });
-    PowerState { mode: plan.and_then(mode), energy_saver: energy_saver_from(battery.as_ref(), at), battery, energy_saver_at: at }
+    let energy_saver = energy_saver_state().unwrap_or_else(|| saver_on(switched_on(), battery.as_ref(), at));
+    PowerState { mode: plan.and_then(mode), energy_saver, battery, energy_saver_at: at }
 }
 
-/// What Windows itself says the power mode is: Energy saver shows up as a mode of its own, and that is
-/// the real state (the guesses below can't tell "switched off by hand" from "turns on by itself on
-/// battery"). 0: not heard yet, 1: Energy saver off, 2: on.
+/// What Windows itself says the power mode is: Energy saver can show up as a mode of its own, and
+/// then it's the real state (the guess below can't tell "switched off by hand" from "turns on by
+/// itself on battery"). 0: not heard yet, 1: some other mode (`energy_saver_state` checks the switch
+/// too), 2: Energy saver on.
 static SAVER: AtomicU8 = AtomicU8::new(0);
 
 unsafe extern "system" fn on_effective_mode(mode: EFFECTIVE_POWER_MODE, _: *const c_void) {
@@ -130,14 +133,6 @@ pub fn energy_saver_state() -> Option<bool> {
         1 => Some(switched_on()),
         2 => Some(true),
         _ => None,
-    }
-}
-
-fn energy_saver_from(battery: Option<&Battery>, at: Option<u8>) -> bool {
-    match SAVER.load(Ordering::Relaxed) {
-        1 => false,
-        2 => true,
-        _ => saver_on(switched_on(), battery, at),
     }
 }
 
@@ -212,6 +207,13 @@ impl Module for Power {
         self.events = None; // dropping unregisters
         println!("power stopped");
     }
+
+    fn panel_visible(&mut self, visible: bool) {
+        if visible {
+            // Fine on the UI thread: a few quick local reads, nothing that makes Windows wait.
+            publish(&self.app);
+        }
+    }
 }
 
 /// Windows' callbacks while the module is on. They point into `_app`, which is dropped only after
@@ -244,7 +246,7 @@ impl Events {
                 Err(e) => eprintln!("power: won't notice battery changes: {e}"),
             }
         }
-        // Also covers Energy saver, which Windows reports as a power mode of its own.
+        // Also covers Energy saver on the PCs where Windows reports it as a power mode of its own.
         let registered =
             unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_mode), Some(context), &mut events.mode) };
         if let Err(e) = registered {

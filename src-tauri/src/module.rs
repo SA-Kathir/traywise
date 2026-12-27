@@ -114,9 +114,13 @@ impl Modules {
         }
     }
 
+    /// Tells the running modules the panel opened or closed. Only a change is passed on: from the screen
+    /// edge this is called twice (warming up, then opening), and opening work like reading the monitors is slow.
     pub fn panel_visible(&self, visible: bool) {
         let mut slots = self.slots.lock().unwrap();
-        self.visible.store(visible, Ordering::Relaxed);
+        if self.visible.swap(visible, Ordering::Relaxed) == visible {
+            return;
+        }
         for slot in slots.iter_mut().filter(|s| s.running) {
             slot.module.panel_visible(visible);
         }
@@ -169,5 +173,19 @@ mod tests {
         modules.apply(&Settings { enabled_modules: vec![ModuleId::VolumeMixer], ..Settings::default() });
         modules.panel_visible(false);
         assert_eq!(*calls.lock().unwrap(), ["start", "shown", "settings", "hidden"]);
+    }
+
+    #[test]
+    fn told_of_the_panel_only_on_change() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let modules = Modules::with(vec![Box::new(Fake(calls.clone()))]);
+        modules.apply(&Settings { enabled_modules: vec![ModuleId::VolumeMixer], ..Settings::default() });
+        modules.panel_visible(false); // already closed
+        modules.panel_visible(true); // warmed up at the screen edge
+        modules.panel_visible(true); // then opened
+        modules.panel_visible(false);
+        modules.panel_visible(false); // the mouse leaves the edge after it closed
+        modules.panel_visible(true); // the next open is told again
+        assert_eq!(*calls.lock().unwrap(), ["start", "settings", "shown", "hidden", "shown"]);
     }
 }

@@ -6,8 +6,10 @@ import { useSettings } from "../../shell/SettingsContext";
 const MAX_PRESETS = 4;
 const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 480;
 
-/** A short centred number box (minutes). */
+/** A short centred number box (minutes). It holds what's typed until it loses focus, then shows `value`
+ *  again: an entry `onChange` didn't take goes back to the last one it did. */
 function Minutes({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
       className="text timer-minutes"
@@ -15,8 +17,12 @@ function Minutes({ label, value, onChange }: { label: string; value: number; onC
       min={1}
       max={480}
       aria-label={label}
-      value={value || ""}
-      onChange={(e) => onChange(Number(e.target.value))}
+      value={typed ?? (value || "")}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(Number(e.target.value));
+      }}
+      onBlur={() => setTyped(null)}
     />
   );
 }

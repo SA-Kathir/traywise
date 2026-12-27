@@ -204,6 +204,8 @@ impl Device {
                 self.sessions.insert(id.clone(), Session { control: control.clone(), events, pid, volume });
                 // A new session can mean the app was sent to another device.
                 self.routes.remove(&pid);
+                // It can also be another app that was given a closed one's process id.
+                names.remove(&pid);
             }
             if unsafe { control.GetState()? } == AudioSessionStateExpired {
                 continue;
@@ -244,6 +246,8 @@ impl Device {
             }
             keep
         });
+        // Windows reuses process ids, so a name is only good while its app is in the mixer.
+        names.retain(|pid, _| apps.iter().any(|a| a.pid == *pid));
         let outputs = if router.is_some() { self.outputs.clone() } else { Vec::new() };
         Ok(MixerState { master: Some(master), device: self.name.clone(), apps, outputs })
     }
