@@ -265,9 +265,10 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 LRESULT(0)
             }
             WM_TIMER if wparam.0 == WARM_TIMER => {
-                // Resting here: the panel is likely to open, so start getting its data ready.
+                // Resting here: the panel is likely to open, so start getting its data ready. Not when
+                // WM_MOUSEHOVER would refuse to open it: a game would pay for a panel that never comes.
                 let _ = KillTimer(Some(hwnd), WARM_TIMER);
-                if let Some(app) = APP.get() {
+                if !button_held() && !fullscreen() && let Some(app) = APP.get() {
                     WARMED.set(true);
                     super::panel::warm_up(app, true);
                 }
