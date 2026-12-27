@@ -123,7 +123,6 @@ pub struct FocusState {
 #[derive(Clone, Serialize, specta::Type, tauri_specta::Event)]
 pub struct FocusChanged(pub FocusState);
 
-#[derive(Clone, Copy)]
 enum Msg {
     Set(FocusMode),
     Start { focus: u32, rest: u32 },
@@ -132,11 +131,17 @@ enum Msg {
     Changed,
     /// The phase ran out by itself.
     Ended,
+    /// Traywise is about to exit: end a cycle's hold on Do not disturb, then answer.
+    Leaving(Sender<()>),
+    /// It didn't exit after all (the installer couldn't start), so the cycle carries on.
+    Stayed,
     Stop,
 }
 
 /// The longest focus or rest, in minutes (8 hours).
 const MAX_MINUTES: u32 = 480;
+/// How long exiting waits for Do not disturb. A stuck Windows call mustn't keep Traywise open.
+const LEAVE_WAIT: Duration = Duration::from_secs(1);
 /// Focus rounds before the long rest.
 const ROUNDS: u8 = 4;
 
@@ -295,6 +300,8 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         }
     };
     let mut cycle: Option<Cycle> = None;
+    // Whether Do not disturb was on when `Leaving` ended the hold, for `Stayed` to put back.
+    let mut was_on = false;
     loop {
         publish(&app, read(), cycle, settings.is_some() && watch.is_some());
 
@@ -329,6 +336,19 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
                 }
                 cycle = cycle.and_then(|c| c.advance(now, s.focus_auto_next));
                 enter(cycle.map(|c| c.phase));
+            }
+            Msg::Leaving(done) => {
+                if cycle.is_some() {
+                    was_on = read() == Some(true);
+                    enter(None);
+                }
+                // Before `publish`, whose tray update needs the main thread, which may be waiting right here.
+                let _ = done.send(());
+            }
+            Msg::Stayed => {
+                if std::mem::take(&mut was_on) {
+                    switch(true);
+                }
             }
             Msg::Changed => {}
             Msg::Stop => break,
@@ -431,6 +451,21 @@ fn publish(app: &AppHandle, on: Option<bool>, cycle: Option<Cycle>, works: bool)
 /// Whether a focus/rest cycle is running.
 pub fn running(app: &AppHandle) -> bool {
     app.try_state::<Shared>().is_some_and(|s| s.state.lock().unwrap().phase.is_some())
+}
+
+/// Called just before Traywise exits. A running (or paused) cycle ends with it, so Do not disturb goes
+/// where ending the cycle would put it. Without a cycle nothing changes.
+pub fn leaving(app: &AppHandle) {
+    let Some(shared) = app.try_state::<Shared>() else { return };
+    let (done, wait) = channel();
+    if send(&shared, Msg::Leaving(done)).is_ok() {
+        let _ = wait.recv_timeout(LEAVE_WAIT);
+    }
+}
+
+/// Called when Traywise didn't exit after `leaving`: puts Do not disturb back for the cycle.
+pub fn stayed(app: &AppHandle) {
+    let _ = send(&app.state::<Shared>(), Msg::Stayed);
 }
 
 /// The latest state. Default (off, unavailable) while the module is switched off.
