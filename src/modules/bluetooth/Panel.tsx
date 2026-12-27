@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { commands, events } from "../../bindings";
 import { Tile } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -42,7 +43,7 @@ export function Tiles({ size, open }: TileProps) {
       label="Bluetooth"
       detail={detail}
       on={s.on === true}
-      onToggle={s.on === null ? undefined : () => commands.bluetoothSetOn(!s.on)}
+      onToggle={s.on === null ? undefined : () => report("Bluetooth", commands.bluetoothSetOn(!s.on))}
       onOpen={open}
     />
   );
@@ -68,7 +69,7 @@ export default function Panel() {
     <>
       <label className="row">
         <span className="grow">Bluetooth</span>
-        <input type="checkbox" checked={s.on} onChange={(e) => commands.bluetoothSetOn(e.target.checked)} />
+        <input type="checkbox" checked={s.on} onChange={(e) => report("Bluetooth", commands.bluetoothSetOn(e.target.checked))} />
       </label>
       {s.on && s.devices.length === 0 && <p className="hint">No paired devices yet.</p>}
       {s.on &&

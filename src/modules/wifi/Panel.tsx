@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { commands, events, type WifiNetwork } from "../../bindings";
 import { Tile } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -42,7 +43,7 @@ export function Tiles({ size, open }: TileProps) {
       label="Wi-Fi"
       detail={detail}
       on={s.on === true}
-      onToggle={s.on === null ? undefined : () => commands.wifiSetOn(!s.on)}
+      onToggle={s.on === null ? undefined : () => report("Wi-Fi", commands.wifiSetOn(!s.on))}
       onOpen={open}
     />
   );
@@ -94,7 +95,7 @@ export default function Panel() {
     <>
       <label className="row">
         <span className="grow">Wi-Fi</span>
-        <input type="checkbox" checked={s.on} onChange={(e) => commands.wifiSetOn(e.target.checked)} />
+        <input type="checkbox" checked={s.on} onChange={(e) => report("Wi-Fi", commands.wifiSetOn(e.target.checked))} />
       </label>
       {s.on && s.namesHidden && (
         <div className="row">
@@ -111,7 +112,7 @@ export default function Panel() {
             <span className="tile-label">{s.connected.ssid || "Connected"}</span>
             <span className="module-desc">Connected{s.connected.band ? ` · ${s.connected.band}` : ""}</span>
           </span>
-          <button onClick={() => commands.wifiDisconnect()}>Disconnect</button>
+          <button onClick={() => report("Wi-Fi", commands.wifiDisconnect())}>Disconnect</button>
         </div>
       )}
       {s.on &&

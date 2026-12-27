@@ -1,5 +1,6 @@
 import { commands, events } from "../../bindings";
 import { Tile } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -25,7 +26,7 @@ export default function Tiles({ kind, size }: TileProps) {
         label="Dark mode"
         detail={state.dark ? "On" : "Off"}
         on={state.dark}
-        onToggle={() => commands.quickTogglesSetDark(!state.dark)}
+        onToggle={() => report("Dark mode", commands.quickTogglesSetDark(!state.dark))}
       />
     );
   if (kind === "icons")
@@ -36,21 +37,22 @@ export default function Tiles({ kind, size }: TileProps) {
         label="Desktop icons"
         detail={state.desktopIcons ? "Shown" : "Hidden"}
         on={state.desktopIcons}
-        onToggle={() => commands.quickTogglesSetDesktopIcons(!state.desktopIcons)}
+        onToggle={() => report("Desktop icons", commands.quickTogglesSetDesktopIcons(!state.desktopIcons))}
       />
     );
   // The next two come a moment after the rest (Windows makes them wait) and may not exist on this PC.
   if (kind === "airplane" || kind === "hotspot") {
     const air = kind === "airplane";
     const on = air ? state.airplane : state.hotspot;
+    const label = air ? "Airplane mode" : "Hotspot";
     return (
       <Tile
         size={size}
         icon={air ? AIRPLANE : HOTSPOT}
-        label={air ? "Airplane mode" : "Hotspot"}
+        label={label}
         detail={on === null ? "–" : on ? "On" : "Off"}
         on={on === true}
-        onToggle={on === null ? undefined : () => (air ? commands.quickTogglesSetAirplane(!on) : commands.quickTogglesSetHotspot(!on))}
+        onToggle={on === null ? undefined : () => report(label, air ? commands.quickTogglesSetAirplane(!on) : commands.quickTogglesSetHotspot(!on))}
       />
     );
   }
@@ -60,7 +62,7 @@ export default function Tiles({ kind, size }: TileProps) {
       icon={LOCK}
       label="Lock"
       detail={size === "1x1" ? "Lock" : "Lock this PC"}
-      onToggle={() => commands.quickTogglesLock()}
+      onToggle={() => report("Lock", commands.quickTogglesLock())}
     />
   );
 }

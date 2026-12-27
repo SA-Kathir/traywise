@@ -8,6 +8,7 @@ import { Board, pagesToShow } from "./shell/HomeBoard";
 import { ModulesPage } from "./shell/ModulesPage";
 import { PageDots, Pages } from "./shell/Pages";
 import { PagesOverview } from "./shell/PagesOverview";
+import { FAILED } from "./shell/report";
 import { Num } from "./shell/Tile";
 import { SettingsPage, useSave } from "./shell/Settings";
 import { SettingsContext } from "./shell/SettingsContext";
@@ -35,6 +36,8 @@ const MAX_PAGES = 5;
 const LEAVE_MS = 400;
 /** …and how long it stays if the mouse never comes in (it rested on the edge, then went elsewhere). */
 const NEVER_ENTERED_MS = 1500;
+/** How long the line about a switch that didn't work stays. */
+const FAILED_MS = 8000;
 
 // The tiles' entrance (island.css) waits for the first open; Rust starts and clears it, and sets this again each time the panel hides.
 document.documentElement.dataset.island = "pre";
@@ -55,6 +58,19 @@ function App() {
   const [page, setPage] = useState(0);
 
   const [version, setVersion] = useState("");
+  // Why a tile's switch didn't work (shell/report.ts), until it times out or the panel opens again.
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    const show = (e: Event) => setFailed((e as CustomEvent<string>).detail);
+    window.addEventListener(FAILED, show);
+    return () => window.removeEventListener(FAILED, show);
+  }, []);
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(() => setFailed(null), FAILED_MS);
+    return () => clearTimeout(timer);
+  }, [failed]);
 
   useEffect(() => {
     commands.getSettings().then(setSettings);
@@ -119,6 +135,7 @@ function App() {
       setAdding(false);
       setChanging(null);
       setOverview(false);
+      setFailed(null);
       // Report click-to-drawn time: two animation frames means the browser has really drawn.
       requestAnimationFrame(() => requestAnimationFrame(() => commands.panelPainted()));
       // The tiles come in once they all have their data (Rust waits for this, but not for long).
@@ -400,6 +417,11 @@ function App() {
         />
       )}
       {view === "home" && error && <p className="error">{error}</p>}
+      {failed && (
+        <p className="error" role="alert">
+          {failed}
+        </p>
+      )}
     </main>
     </SettingsContext.Provider>
   );

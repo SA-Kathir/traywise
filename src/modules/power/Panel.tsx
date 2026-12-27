@@ -1,5 +1,6 @@
 import { commands, events, type Battery, type PowerMode } from "../../bindings";
 import { Num, Tile, TileCard } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import { battery as batteryText } from "../system-monitor/battery";
 import type { TileProps } from "..";
@@ -79,7 +80,7 @@ export function Tiles({ kind, size, open }: TileProps) {
       icon={MODE_ICON}
       label="Power mode"
       detail={current ? (size === "1x1" ? current.short : current.label) : "None"}
-      onToggle={next && !state.energySaver ? () => commands.powerSetMode(next.mode) : undefined}
+      onToggle={next && !state.energySaver ? () => report("Power mode", commands.powerSetMode(next.mode)) : undefined}
       onOpen={open}
     />
   );
@@ -115,7 +116,7 @@ function Modes({ mode, icons, locked }: { mode: PowerMode; icons?: boolean; lock
           className={mode === m.mode ? "on" : ""}
           title={locked ? `${m.label}: Energy saver is on` : m.label}
           disabled={locked}
-          onClick={() => commands.powerSetMode(m.mode)}
+          onClick={() => report("Power mode", commands.powerSetMode(m.mode))}
         >
           {icons ? (
             <span className="icon" aria-hidden>
