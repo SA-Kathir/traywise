@@ -36,19 +36,7 @@ export function Tiles({ size, open }: TileProps) {
         ? size === "1x1"
           ? clock(left)
           : `${clock(left)} left`
-        : state.mode === "whilePluggedIn" || state.mode === "whileExternalDisplay"
-          ? state.active
-            ? state.mode === "whilePluggedIn"
-              ? "While plugged in"
-              : "While docked"
-            : state.mode === "whilePluggedIn"
-              ? "Paused on battery"
-              : "No external screen"
-          : state.active
-            ? "On"
-            : size === "1x1"
-              ? "Off"
-              : "Off · tap to keep awake";
+        : (condition(state) ?? (state.active ? "On" : size === "1x1" ? "Off" : "Off · tap to keep awake"));
     return (
       <Tile size={size} icon={state.active ? AWAKE : ASLEEP} label="Keep awake" detail={detail} on={state.mode !== "off"} onToggle={toggle} onOpen={open} />
     );
@@ -88,11 +76,7 @@ export function Tiles({ size, open }: TileProps) {
       <span className="tile-detail">
         {state.endsAt !== null
           ? `Until ${new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-          : state.mode === "off"
-            ? "Sleeps as usual"
-            : state.active
-              ? "Until you turn it off"
-              : "Paused on battery"}
+          : (condition(state) ?? (state.mode === "off" ? "Sleeps as usual" : "Until you turn it off"))}
       </span>
       <span className="awake-quick">
         {QUICK.map(([label, mode]) => (
@@ -178,6 +162,13 @@ function Controls({ state }: { state: KeepAwakeState }) {
       </div>
     </>
   );
+}
+
+/** What the Plugged in and Docked modes are waiting for or going by, on the tile. Null in the other modes. */
+function condition({ mode, active }: KeepAwakeState) {
+  if (mode === "whilePluggedIn") return active ? "While plugged in" : "Paused on battery";
+  if (mode === "whileExternalDisplay") return active ? "While docked" : "No external screen";
+  return null;
 }
 
 function status(state: KeepAwakeState) {
