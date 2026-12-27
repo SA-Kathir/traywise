@@ -25,7 +25,7 @@ use windows::Win32::UI::Shell::{QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClassNameW, GetForegroundWindow, GetMessageW, IDC_ARROW, KillTimer, SetTimer, WM_TIMER, LWA_ALPHA, LoadCursorW, MSG,
     PostThreadMessageW, RegisterClassW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER, SetLayeredWindowAttributes,
-    SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW, WM_APP, WM_DISPLAYCHANGE, WM_QUIT, WM_MOUSEMOVE, WNDCLASSW,
+    SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE, WM_QUIT, WM_MOUSEMOVE, WNDCLASSW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, w};
@@ -282,8 +282,9 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 }
                 LRESULT(0)
             }
-            // The mouse left: back to the resting handle.
-            WM_MOUSELEAVE => {
+            // The mouse left: back to the resting handle. The same when the strip is removed under the mouse
+            // (Windows reports no leave then), or the modules would go on thinking the panel is open.
+            WM_MOUSELEAVE | WM_DESTROY => {
                 let _ = KillTimer(Some(hwnd), ANIMATION_TIMER);
                 // (Does nothing if the panel did open.)
                 let _ = KillTimer(Some(hwnd), WARM_TIMER);
