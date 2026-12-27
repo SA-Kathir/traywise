@@ -155,6 +155,9 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
   };
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
+  // The board as last drawn, for a removal that waits for its fade: another edit may have come in between.
+  const latest = useRef({ tiles, auto, onChange });
+  latest.current = { tiles, auto, onChange };
 
   // While dragging, the others make room live; the drop keeps what's shown.
   const shown = drag?.moved ? drag.tiles : tiles;
@@ -332,7 +335,10 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
 
   /** Removes a tile, after it fades out. */
   function removeTile(t: Placed) {
-    const done = () => onChange(remove(tiles, t.id, auto));
+    const done = () => {
+      const { tiles, auto, onChange } = latest.current;
+      onChange(remove(tiles, t.id, auto));
+    };
     const el = slot(t.id);
     if (!el || reducedMotion()) return done();
     el.animate([{}, { opacity: 0, transform: "scale(0.9)" }], { duration: REMOVE_MS, easing: "ease-in", fill: "forwards" });

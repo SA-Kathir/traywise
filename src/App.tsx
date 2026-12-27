@@ -188,8 +188,8 @@ function App() {
   // A page removed (or a settings file with fewer) leaves the last one on screen.
   const current = Math.min(page, pages.length - 1);
   const tiles = pages[current];
-  // Every change to the board is saved straight away.
-  const setBoard = (board: Placed[]) => save({ ...settings, pages: pages.map((p, i) => (i === current ? board : p)) });
+  // Every change to the board is saved straight away, on the page on screen unless `at` says another.
+  const setBoard = (board: Placed[], at = current) => save({ ...settings, pages: pages.map((p, i) => (i === at ? board : p)) });
   /** Saves the pages and shows page `show`. */
   const setPages = (next: Placed[][], show: number) => {
     save({ ...settings, pages: next });
@@ -350,7 +350,7 @@ function App() {
                 open={(id) => setView(modules[id].category)}
                 editing={editing}
                 auto={auto}
-                onChange={setBoard}
+                onChange={(board) => setBoard(board, i)}
                 onChangeTile={(t) => setChanging(t.id)}
                 onLongPress={() => setEditing(true)}
                 pages={pages.length}
