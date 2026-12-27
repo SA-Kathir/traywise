@@ -215,12 +215,12 @@ impl Cycle {
 }
 
 /// What Do not disturb should become when a phase starts (`None` for the cycle ending), from the two
-/// settings; None means leave it alone.
-fn dnd_for(entering: Option<Phase>, while_focusing: bool, during_rest: bool) -> Option<bool> {
+/// settings; None means leave it alone. `yours`: you had it on yourself, so the cycle never switches it off.
+fn dnd_for(entering: Option<Phase>, while_focusing: bool, during_rest: bool, yours: bool) -> Option<bool> {
     match entering {
         Some(Phase::Focus) => while_focusing.then_some(true),
         Some(_) if during_rest => Some(true),
-        _ => while_focusing.then_some(false),
+        _ => (while_focusing && !yours).then_some(false),
     }
 }
 
@@ -293,13 +293,15 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         }
     };
     // Do not disturb follows the phase that is starting, per the two settings.
-    let enter = |phase: Option<Phase>| {
+    let enter = |phase: Option<Phase>, yours: bool| {
         let s = app.state::<SettingsState>().get();
-        if let Some(on) = dnd_for(phase, s.focus_dnd_focus, s.focus_dnd_rest) {
+        if let Some(on) = dnd_for(phase, s.focus_dnd_focus, s.focus_dnd_rest, yours) {
             switch(on);
         }
     };
     let mut cycle: Option<Cycle> = None;
+    // Whether Do not disturb was already on when the cycle started, or you switched it on during it.
+    let mut yours = false;
     // Whether Do not disturb was on when `Leaving` ended the hold, for `Stayed` to put back.
     let mut was_on = false;
     loop {
@@ -314,10 +316,17 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         };
         let now = Instant::now();
         match msg {
-            Msg::Set(mode) => switch(mode == FocusMode::On),
+            Msg::Set(mode) => {
+                yours = mode == FocusMode::On;
+                switch(yours);
+            }
             Msg::Start { focus, rest } => {
+                // Starting again during a cycle: it may be on because of that cycle.
+                if cycle.is_none() {
+                    yours = read() == Some(true);
+                }
                 cycle = Some(Cycle::start(focus, rest, app.state::<SettingsState>().get().focus_long_rest, now));
-                enter(Some(Phase::Focus));
+                enter(Some(Phase::Focus), yours);
             }
             Msg::Control(action) => match (action, cycle.as_mut()) {
                 (FocusAction::Pause, Some(c)) => c.pause(now),
@@ -325,7 +334,7 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
                 (FocusAction::Skip | FocusAction::End, Some(_)) => {
                     let auto = app.state::<SettingsState>().get().focus_auto_next;
                     cycle = cycle.and_then(|c| if action == FocusAction::Skip { c.advance(now, auto) } else { None });
-                    enter(cycle.map(|c| c.phase));
+                    enter(cycle.map(|c| c.phase), yours);
                 }
                 _ => {}
             },
@@ -335,12 +344,12 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
                     chime();
                 }
                 cycle = cycle.and_then(|c| c.advance(now, s.focus_auto_next));
-                enter(cycle.map(|c| c.phase));
+                enter(cycle.map(|c| c.phase), yours);
             }
             Msg::Leaving(done) => {
                 if cycle.is_some() {
                     was_on = read() == Some(true);
-                    enter(None);
+                    enter(None, yours);
                 }
                 // Before `publish`, whose tray update needs the main thread, which may be waiting right here.
                 let _ = done.send(());
@@ -560,11 +569,13 @@ mod tests {
     #[test]
     fn do_not_disturb_follows_the_phase() {
         use Phase::*;
-        assert_eq!(dnd_for(Some(Focus), true, false), Some(true));
-        assert_eq!(dnd_for(Some(Rest), true, false), Some(false), "off for the rest");
-        assert_eq!(dnd_for(Some(LongRest), true, true), Some(true), "kept on through rests");
-        assert_eq!(dnd_for(None, true, true), Some(false), "off when the cycle ends");
-        assert_eq!(dnd_for(Some(Focus), false, false), None, "setting off: never touched");
-        assert_eq!(dnd_for(None, false, true), None);
+        assert_eq!(dnd_for(Some(Focus), true, false, false), Some(true));
+        assert_eq!(dnd_for(Some(Rest), true, false, false), Some(false), "off for the rest");
+        assert_eq!(dnd_for(Some(LongRest), true, true, false), Some(true), "kept on through rests");
+        assert_eq!(dnd_for(None, true, true, false), Some(false), "off when the cycle ends");
+        assert_eq!(dnd_for(Some(Focus), false, false, false), None, "setting off: never touched");
+        assert_eq!(dnd_for(None, false, true, false), None);
+        assert_eq!(dnd_for(Some(Rest), true, false, true), None, "yours: stays on for the rest");
+        assert_eq!(dnd_for(None, true, false, true), None, "yours: stays on when the cycle ends");
     }
 }
