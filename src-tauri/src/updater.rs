@@ -1,6 +1,6 @@
 //! Update checks against the latest GitHub release (the endpoint and public key are in tauri.conf.json).
 //! Checks at startup, then when the panel closes if a day has passed: no timers, nothing while idle.
-//! Nothing installs without the user clicking Install.
+//! Settings has a button to check at once. Nothing installs without the user clicking Install.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -46,29 +46,37 @@ pub fn check(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        // Starting the installer ends the process at once, so what has to happen on exit happens here.
-        let leaving = app.clone();
-        let updater = app.updater_builder().on_before_exit(move || {
-            focus::leaving(&leaving);
-            leaving.cleanup_before_exit(); // what the plugin does when no hook is set
-        });
-        let update = match updater.build() {
-            Ok(updater) => updater.check().await,
-            Err(e) => Err(e),
-        };
-        match update {
-            Ok(Some(update)) => {
-                let _ = UpdateAvailable(update.version.clone()).emit(&app);
-                *app.state::<UpdateState>().found.lock().unwrap() = Some(update);
-            }
-            Ok(None) => {}
-            Err(e) => {
-                eprintln!("update check failed: {e}");
-                // Offline, say: retry the next time the panel closes instead of a day later.
-                *app.state::<UpdateState>().last_check.lock().unwrap() = None;
-            }
+        if let Err(e) = look(&app).await {
+            eprintln!("update check failed: {e}");
+            // Offline, say: retry the next time the panel closes instead of a day later.
+            *app.state::<UpdateState>().last_check.lock().unwrap() = None;
         }
     });
+}
+
+/// Asks GitHub for the latest version, keeps it if it's newer (and tells the UI), and returns it.
+async fn look(app: &AppHandle) -> tauri_plugin_updater::Result<Option<String>> {
+    // Starting the installer ends the process at once, so what has to happen on exit happens here.
+    let leaving = app.clone();
+    let updater = app.updater_builder().on_before_exit(move || {
+        focus::leaving(&leaving);
+        leaving.cleanup_before_exit(); // what the plugin does when no hook is set
+    });
+    let Some(update) = updater.build()?.check().await? else { return Ok(None) };
+    let version = update.version.clone();
+    *app.state::<UpdateState>().found.lock().unwrap() = Some(update);
+    let _ = UpdateAvailable(version.clone()).emit(app);
+    Ok(Some(version))
+}
+
+/// The Check now button in Settings: looks at once, whenever the last check was and even with the daily
+/// check switched off. Returns the newer version, or None when this is the latest.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
+    let found = look(&app).await.map_err(|e| e.to_string())?;
+    *app.state::<UpdateState>().last_check.lock().unwrap() = Some(Instant::now());
+    Ok(found)
 }
 
 /// The version of an update that's been found, if any.

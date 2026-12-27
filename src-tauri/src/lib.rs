@@ -24,6 +24,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             settings::get_autostart,
             settings::set_autostart,
             updater::update_available,
+            updater::update_check,
             updater::update_install,
             updater::open_release_notes,
             modules::volume_mixer::mixer_state,

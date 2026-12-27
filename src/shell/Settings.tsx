@@ -275,10 +275,29 @@ export function SettingsPage(props: Props) {
         <Row label="Traywise" desc="Free and open source, under the GPL">
           <span className="setting-value">{version}</span>
         </Row>
+        <CheckNow />
       </Collapsible>
 
       {error && <p className="error">{error}</p>}
     </>
+  );
+}
+
+/** Looks for a newer version now. One that's found shows at the top of the panel, with its Install button. */
+function CheckNow() {
+  const [state, setState] = useState<"idle" | "checking" | "latest" | "found" | "failed">("idle");
+  async function check() {
+    setState("checking");
+    const r = await commands.updateCheck();
+    setState(r.status === "error" ? "failed" : r.data ? "found" : "latest");
+  }
+  const desc = { idle: "Look for a new version now", checking: "Looking…", latest: "You have the latest version", found: "Found one: see the top of the panel", failed: "Couldn't reach GitHub" }[state];
+  return (
+    <Row label="New version" desc={desc}>
+      <button disabled={state === "checking"} onClick={check}>
+        Check now
+      </button>
+    </Row>
   );
 }
 

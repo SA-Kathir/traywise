@@ -39,6 +39,11 @@ export const commands = {
 	/**  The version of an update that's been found, if any. */
 	updateAvailable: () => __TAURI_INVOKE<string | null>("update_available"),
 	/**
+	 *  The Check now button in Settings: looks at once, whenever the last check was and even with the daily
+	 *  check switched off. Returns the newer version, or None when this is the latest.
+	 */
+	updateCheck: () => typedError<string | null, string>(__TAURI_INVOKE("update_check")),
+	/**
 	 *  Downloads the new version (reporting progress), then runs its installer silently. On success Traywise
 	 *  exits and the installer starts the new version.
 	 */
