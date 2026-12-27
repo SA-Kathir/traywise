@@ -74,7 +74,7 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         }
     }
     // `request` is dropped here, which releases it.
-    tray::set_keep_awake(&app, None);
+    tray::set_keep_awake(&app, Mode::Off, None);
 }
 
 fn publish(app: &AppHandle, wish: &Wish, active: bool, battery_low: bool, screen_off_sleeps: bool, external: Vec<String>) {
@@ -90,7 +90,7 @@ fn publish(app: &AppHandle, wish: &Wish, active: bool, battery_low: bool, screen
             Some(end) => format!("Keeping awake until {}", clock_in(end.saturating_duration_since(Instant::now()))),
             None => "Keeping awake".into(),
         };
-        tray::set_keep_awake(app, active.then_some(line));
+        tray::set_keep_awake(app, wish.mode, active.then_some(line));
         *current = state.clone();
         let _ = KeepAwakeChanged(state).emit(app);
     }

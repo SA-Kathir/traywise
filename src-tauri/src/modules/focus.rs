@@ -275,7 +275,7 @@ impl Module for Focus {
             let _ = worker.join();
         }
         *shared.state.lock().unwrap() = FocusState::default();
-        tray::set_focus(&self.app, None);
+        tray::set_focus(&self.app, None, None);
     }
 }
 
@@ -451,7 +451,7 @@ fn publish(app: &AppHandle, on: Option<bool>, cycle: Option<Cycle>, works: bool)
     let shared = app.state::<Shared>();
     let mut current = shared.state.lock().unwrap();
     if *current != state {
-        tray::set_focus(app, line);
+        tray::set_focus(app, line, cycle.map(|c| c.paused.is_some()));
         *current = state.clone();
         let _ = FocusChanged(state).emit(app);
     }
