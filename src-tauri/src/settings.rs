@@ -294,8 +294,15 @@ pub fn set_settings(
     state: State<SettingsState>,
     modules: State<Modules>,
 ) -> Result<(), String> {
-    // Before saving, so keys another app already uses are refused instead of silently not working.
-    crate::shell::panel::set_shortcut(&app, &settings.panel_shortcut)?;
+    // Before saving, so new keys another app already uses are refused instead of silently not working.
+    // Keys that were already saved are only tried again (the other app may have let go of them):
+    // they mustn't stop every other setting from being saved.
+    let new_keys = state.current.lock().unwrap().panel_shortcut != settings.panel_shortcut;
+    if let Err(e) = crate::shell::panel::set_shortcut(&app, &settings.panel_shortcut)
+        && new_keys
+    {
+        return Err(e);
+    }
     write(&state.path, &settings).map_err(|e| format!("couldn't save settings: {e}"))?;
     modules.apply(&settings);
     crate::shell::edge::apply(&app, &settings);
