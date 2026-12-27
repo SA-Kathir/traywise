@@ -243,11 +243,35 @@ function Choices({ project, tile }: { project: Project | null; tile?: boolean })
   );
 }
 
+/** One slider for every screen that can change: it shows their average, and moving it sets them all alike. */
+function AllScreens({ displays }: { displays: Display[] }) {
+  const level = Math.round(displays.reduce((sum, d) => sum + d.brightness!, 0) / displays.length);
+  return (
+    <div className="display-row">
+      <div className="row">
+        <span className="icon" aria-hidden>
+          {SUN}
+        </span>
+        <span className="grow">All screens</span>
+        <Num text={String(level)} />
+      </div>
+      <div className="vol-bar">
+        <Slider name="All screens" what="brightness" value={level} onChange={(v) => displays.forEach((d) => setBrightness(d)(v))} bare />
+        <span className="vol-icon" aria-hidden>
+          {SUN}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Panel() {
   const state = useDisplays();
   if (!state) return null;
+  const changeable = state.displays.filter((d) => d.brightness !== null);
   return (
     <>
+      {changeable.length > 1 && <AllScreens displays={changeable} />}
       {state.displays.map((d) => (
         <div key={d.id} className="display-row">
           <div className="row">
