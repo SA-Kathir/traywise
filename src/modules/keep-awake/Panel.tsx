@@ -2,6 +2,8 @@ import { useState } from "react";
 import { commands, events, type KeepAwakeState, type Mode } from "../../bindings";
 import { RING, Ring } from "../../shell/Ring";
 import { Num, Tile } from "../../shell/Tile";
+import { SwitchRow } from "../../shell/Settings";
+import { useSettings } from "../../shell/SettingsContext";
 import { useLive } from "../../shell/useLive";
 import { useNow } from "../../shell/useNow";
 import type { TileProps } from "..";
@@ -32,7 +34,7 @@ export function Tiles({ size, open }: TileProps) {
   const toggle = () => commands.keepAwakeSetMode(state.mode === "off" ? "on" : "off");
   if (size !== "2x2") {
     const detail =
-      left !== null
+      left !== null && !state.batteryLow
         ? size === "1x1"
           ? clock(left)
           : `${clock(left)} left`
@@ -74,7 +76,7 @@ export function Tiles({ size, open }: TileProps) {
         </span>
       </button>
       <span className="tile-detail">
-        {state.endsAt !== null
+        {state.endsAt !== null && !state.batteryLow
           ? `Until ${new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
           : (condition(state) ?? (state.mode === "off" ? "Sleeps as usual" : "Until you turn it off"))}
       </span>
@@ -102,6 +104,7 @@ const QUICK: [string, Mode][] = [
 
 export default function Panel() {
   const state = useKeepAwake();
+  const { settings, save } = useSettings();
   if (!state) return null;
   return (
     <>
@@ -110,6 +113,12 @@ export default function Panel() {
         <span className="grow">Keep the display on too</span>
         <input type="checkbox" checked={state.display} onChange={(e) => commands.keepAwakeSetDisplay(e.target.checked)} />
       </label>
+      <SwitchRow
+        label="Pause on low battery"
+        desc="At 20% or less, until it's plugged in"
+        checked={settings.keepAwakeLowBattery}
+        onChange={(keepAwakeLowBattery) => save({ ...settings, keepAwakeLowBattery })}
+      />
       <p className="hint">{status(state)}</p>
       {state.screenOffSleeps && state.active && !state.display && (
         <p className="hint">
@@ -164,14 +173,16 @@ function Controls({ state }: { state: KeepAwakeState }) {
   );
 }
 
-/** What the Plugged in and Docked modes are waiting for or going by, on the tile. Null in the other modes. */
-function condition({ mode, active }: KeepAwakeState) {
+/** What pauses it, or what the Plugged in and Docked modes go by, on the tile. Null in the other modes. */
+function condition({ mode, active, batteryLow }: KeepAwakeState) {
+  if (batteryLow) return "Battery low";
   if (mode === "whilePluggedIn") return active ? "While plugged in" : "Paused on battery";
   if (mode === "whileExternalDisplay") return active ? "While docked" : "No external screen";
   return null;
 }
 
 function status(state: KeepAwakeState) {
+  if (state.batteryLow) return "Battery low: your PC can sleep until it's plugged in.";
   if (state.mode === "whilePluggedIn" && !state.active) return "On battery: your PC can sleep until it's plugged in.";
   if (state.mode === "whileExternalDisplay")
     return state.active ? `Docked to ${state.external.join(", ")}: your PC won't go to sleep.` : "No external screen: your PC can sleep until one is connected.";

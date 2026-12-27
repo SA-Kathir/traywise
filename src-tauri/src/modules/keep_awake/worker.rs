@@ -21,12 +21,13 @@ use windows::Win32::System::Power::{
     PowerSettingRegisterNotification, PowerSettingUnregisterNotification, SYSTEM_POWER_CAPABILITIES,
     SYSTEM_POWER_STATUS,
 };
-use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, POWER_REQUEST_CONTEXT_VERSION};
+use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, POWER_REQUEST_CONTEXT_VERSION};
 use windows::Win32::System::Threading::{POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0};
 use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_CALLBACK;
-use windows::core::{PCWSTR, PWSTR, Result};
+use windows::core::{GUID, PCWSTR, PWSTR, Result};
 
 use super::{KeepAwakeChanged, KeepAwakeState, Mode, Msg, Shared, Wish};
+use crate::modules::system_monitor::battery;
 use crate::shell::tray;
 
 pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
@@ -34,16 +35,20 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         Ok(request) => request,
         Err(e) => return eprintln!("keep-awake: couldn't create a power request: {e}"),
     };
-    let _power_events = PowerEvents::register(tx.clone());
-    let _display_events = DisplayEvents::register(tx);
-    let mut wish = Wish { mode: Mode::Off, display: false, since: Instant::now() };
+    let _power_events = PowerEvents::register(tx.clone(), GUID_ACDC_POWER_SOURCE);
+    // Registered only while the setting is on: it calls at every percent.
+    let mut _battery_events = None;
+    let _display_events = DisplayEvents::register(tx.clone());
+    let mut wish = Wish { mode: Mode::Off, display: false, since: Instant::now(), low_battery: false };
     let screen_off_sleeps = modern_standby();
 
     loop {
         let external = external_screens();
-        let (system, display) = wish.wanted(plugged_in(), !external.is_empty());
+        let plugged_in = plugged_in();
+        let battery_low = wish.battery_low(plugged_in, battery().map(|b| b.percent));
+        let (system, display) = if battery_low { (false, false) } else { wish.wanted(plugged_in, !external.is_empty()) };
         request.set(system, display);
-        publish(&app, &wish, system, screen_off_sleeps, external);
+        publish(&app, &wish, system, battery_low, screen_off_sleeps, external);
 
         // Sleeps until a message arrives or the timer runs out.
         // shortcut: the timer counts awake time only, so a PC put to sleep by hand runs late
@@ -58,6 +63,12 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         match msg {
             Msg::SetMode(mode) => wish = Wish { mode, since: Instant::now(), ..wish },
             Msg::SetDisplay(display) => wish.display = display,
+            Msg::LowBattery(on) => {
+                if on != wish.low_battery {
+                    _battery_events = on.then(|| PowerEvents::register(tx.clone(), GUID_BATTERY_PERCENTAGE_REMAINING));
+                }
+                wish.low_battery = on;
+            }
             Msg::PowerChanged => {}
             Msg::Stop => break,
         }
@@ -66,12 +77,12 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
     tray::set_keep_awake(&app, None);
 }
 
-fn publish(app: &AppHandle, wish: &Wish, active: bool, screen_off_sleeps: bool, external: Vec<String>) {
+fn publish(app: &AppHandle, wish: &Wish, active: bool, battery_low: bool, screen_off_sleeps: bool, external: Vec<String>) {
     let ends_at = wish.deadline().map(|end| {
         let end = SystemTime::now() + end.saturating_duration_since(Instant::now());
         end.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64() * 1000.0
     });
-    let state = KeepAwakeState { mode: wish.mode, display: wish.display, active, ends_at, screen_off_sleeps, external };
+    let state = KeepAwakeState { mode: wish.mode, display: wish.display, active, battery_low, ends_at, screen_off_sleeps, external };
     let shared = app.state::<Shared>();
     let mut current = shared.state.lock().unwrap();
     if *current != state {
@@ -161,7 +172,7 @@ impl Drop for PowerRequest {
     }
 }
 
-/// Tells the worker whenever the PC switches between mains and battery. Windows calls
+/// Tells the worker whenever a power setting changes (mains or battery, or the battery's level). Windows calls
 /// `on_power_change` on one of its own threads; it only posts a message.
 struct PowerEvents {
     handle: HPOWERNOTIFY,
@@ -171,7 +182,7 @@ struct PowerEvents {
 }
 
 impl PowerEvents {
-    fn register(tx: Sender<Msg>) -> Option<Self> {
+    fn register(tx: Sender<Msg>, setting: GUID) -> Option<Self> {
         let tx = Box::new(tx);
         let mut params = Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
             Callback: Some(on_power_change),
@@ -180,10 +191,10 @@ impl PowerEvents {
         let mut handle = ptr::null_mut();
         let recipient = HANDLE(&mut *params as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS as *mut c_void);
         let registered = unsafe {
-            PowerSettingRegisterNotification(&GUID_ACDC_POWER_SOURCE, DEVICE_NOTIFY_CALLBACK, recipient, &mut handle)
+            PowerSettingRegisterNotification(&setting, DEVICE_NOTIFY_CALLBACK, recipient, &mut handle)
         };
         if let Err(e) = registered.ok() {
-            eprintln!("keep-awake: won't notice mains/battery changes: {e}");
+            eprintln!("keep-awake: won't notice mains or battery changes: {e}");
             return None;
         }
         Some(Self { handle: HPOWERNOTIFY(handle as isize), _params: params, _tx: tx })

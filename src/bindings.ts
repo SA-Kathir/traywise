@@ -319,6 +319,8 @@ export type KeepAwakeState = {
 	 *  `whileExternalDisplay` mode with no external screen.
 	 */
 	active: boolean,
+	/**  Paused because the battery is low (a setting), until the PC is plugged in or charged. */
+	batteryLow: boolean,
 	/**  Timed mode only: when it turns off, in milliseconds since 1970 (like JavaScript's `Date.now()`). */
 	endsAt: number | null,
 	/**
@@ -530,6 +532,8 @@ export type Settings = {
 	 *  another (headphones out, speakers on), lower that one's volume to a quiet level if it's louder.
 	 */
 	lowerVolumeOnUnplug: boolean,
+	/**  Keep awake: let the PC sleep while it's on battery with little left. */
+	keepAwakeLowBattery: boolean,
 	/**  Global shortcut that opens or closes the panel, like "Ctrl+Alt+T". */
 	panelShortcut: string,
 	/**  Whether Traywise asks GitHub for a newer version (at startup and about once a day). */
