@@ -65,6 +65,11 @@ export function SettingsPage(props: Props) {
   // null until Windows has answered.
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [version, setVersion] = useState("");
+  // Another app may have the shortcut that opens the panel. Asked again after each save, which tries it again.
+  const [shortcutWorks, setShortcutWorks] = useState(true);
+  useEffect(() => {
+    commands.panelShortcutWorks().then(setShortcutWorks);
+  }, [settings]);
 
   useEffect(() => {
     commands.getAutostart().then((r) => (r.status === "ok" ? setAutostart(r.data) : setError(r.error)));
@@ -250,6 +255,7 @@ export function SettingsPage(props: Props) {
         <Row label="Open Traywise" desc="Opens or closes the panel">
           <ShortcutPicker keys={settings.panelShortcut} onChange={(panelShortcut) => save({ ...settings, panelShortcut })} />
         </Row>
+        {!shortcutWorks && <p className="error">{settings.panelShortcut} is already used by another app: pick other keys.</p>}
         <Row label="Mute microphones" desc={audioOn ? "Mutes or unmutes every mic" : "Turn on Audio devices"}>
           <ShortcutPicker
             keys={settings.micShortcut}

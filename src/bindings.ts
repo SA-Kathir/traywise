@@ -30,6 +30,8 @@ export const commands = {
 	 *  (and again whenever they move), an empty list removes it all.
 	 */
 	glassShapes: (shapes: ShapeRect[]) => __TAURI_INVOKE<void>("glass_shapes", { shapes }),
+	/**  Whether the open/close shortcut works. False when another app had it already when Traywise started. */
+	panelShortcutWorks: () => __TAURI_INVOKE<boolean>("panel_shortcut_works"),
 	getSettings: () => __TAURI_INVOKE<Settings>("get_settings"),
 	/**  Saves the settings, then starts or stops modules to match. */
 	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),

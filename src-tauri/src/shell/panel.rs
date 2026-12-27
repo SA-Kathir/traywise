@@ -199,6 +199,13 @@ pub fn set_shortcut(app: &AppHandle, keys: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the open/close shortcut works. False when another app had it already when Traywise started.
+#[tauri::command]
+#[specta::specta]
+pub fn panel_shortcut_works(state: State<PanelState>) -> bool {
+    state.shortcut.lock().unwrap().is_some()
+}
+
 /// Opens the panel if it isn't already open. Used when Traywise is launched a second time.
 pub fn open(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(LABEL)
