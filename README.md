@@ -76,7 +76,7 @@ Pick one when you first start Traywise, and change it any time in Settings.
 - **Dot** (default): monochrome tiles, dot-matrix numbers and one accent colour, following Windows' light or dark mode.
 - **Tint**: tiles tinted in one of six colours, on a deep shade of the same colour.
 - **Windows**: flat, like Windows 11's own flyouts.
-- **Glass**: Windows blurs the desktop behind a transparent panel, with dark translucent tiles and a lit rim. Choose a Vivid or Soft style, or a Clear background that leaves only the tiles floating.
+- **Glass**: Windows blurs the desktop behind a transparent panel, with panes of lighter glass for tiles and a tab bar that moves like liquid. Choose a Vivid or Soft style, or a Clear background that leaves only the tiles floating.
 
 The written spec is in [docs/design-system.md](docs/design-system.md).
 

@@ -14,6 +14,7 @@ import { Num } from "./shell/Tile";
 import { SettingsPage, useSave } from "./shell/Settings";
 import { SettingsContext } from "./shell/SettingsContext";
 import { Setup } from "./shell/Setup";
+import { Tabs } from "./shell/Tabs";
 import { UpdateNotice, WhatsNew } from "./shell/UpdateNotice";
 import "./shell/liquid.css";
 import "./shell/dot.css";
@@ -294,20 +295,12 @@ function App() {
       </header>
 
       {tabbed && tabs.length > 0 && (
-        <nav className="tabs" aria-label="Categories">
-          {(["home", ...tabs] as const).map((t) => (
-            <button
-              key={t}
-              className={view === t ? "on" : ""}
-              aria-current={view === t ? "page" : undefined}
-              aria-label={t === "home" ? "Home" : categories[t].name}
-              title={t === "home" ? "Home" : categories[t].name}
-              onClick={() => startTransition(() => (setView(t), setGoTo(null)))}
-            >
-              {t === "home" ? HOME : categories[t].icon}
-            </button>
-          ))}
-        </nav>
+        <Tabs
+          tabs={[{ id: "home", name: "Home", icon: HOME }, ...tabs.map((t) => ({ id: t, ...categories[t] }))]}
+          value={view}
+          onPick={(t) => startTransition(() => (setView(t as "home" | Category), setGoTo(null)))}
+          liquid={settings.look === "glass"}
+        />
       )}
 
       {editHome && (

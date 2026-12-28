@@ -556,3 +556,70 @@ html.look-glass body::after {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
+
+/* ---- The liquid tab bar (Tabs.tsx, drop.ts) ------------------------------------------------------- */
+
+/* A pill, so the lit tab has the drop's own shape. */
+.look-glass .tabs,
+.look-glass .tabs button {
+  border-radius: 999px;
+}
+.look-glass .tabs {
+  touch-action: none;
+}
+/* While the drop is lifted it stands for the lit tab, so no tab is lit or ringed under it. */
+.look-glass .tabs.lifted {
+  z-index: 2;
+}
+/* Dragged past an end, the bar reaches into the panel's margin. (Only .scroll scrolls, so nothing else spills.) */
+.panel.look-glass.fixed:has(> .lifted) {
+  overflow: visible;
+}
+.look-glass .tabs.lifted .tabs-row button {
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+.look-glass .tabs.lifted .tabs-row button::after {
+  content: none;
+}
+.drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.drop > * {
+  position: absolute !important;
+  inset: 0;
+  border-radius: inherit !important;
+}
+/* From the lit tab's own glass (--clear 0) to clear glass (1), and back as it settles. */
+.drop > .on {
+  opacity: calc(1 - var(--clear));
+}
+.drop-view {
+  overflow: hidden;
+}
+.drop-bent {
+  position: absolute;
+  inset: 0;
+  filter: url(#drop-bend);
+}
+.drop-bent .tabs-row {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.drop > i {
+  opacity: var(--clear);
+  background: rgb(255 255 255 / 0.07);
+  box-shadow:
+    0 8px 18px -6px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    inset 2px 3px 5px -2px rgb(255 255 255 / 0.75),
+    inset -2px -3px 5px -2px rgb(255 255 255 / 0.4),
+    inset 0 0 12px rgb(255 255 255 / 0.1);
+}
