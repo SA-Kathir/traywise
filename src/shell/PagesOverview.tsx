@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Placed } from "./board";
 import { Num } from "./Tile";
+import { useModal } from "./useModal";
 
 // Segoe Fluent Icons glyphs.
 const ADD = String.fromCodePoint(0xe710);
@@ -33,6 +34,7 @@ export function PagesOverview({
   const [order, setOrder] = useState<number[] | null>(null);
   const drag = useRef<{ from: number; x: number; y: number; moved: boolean } | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
+  const tray = useModal();
   const shown = order ?? pages.map((_, i) => i);
 
   /** Saves `next` (indices into `pages`), keeping the page that was on screen on screen. */
@@ -96,7 +98,7 @@ export function PagesOverview({
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="tray" role="dialog" aria-label="Pages">
+      <section ref={tray} tabIndex={-1} className="tray" role="dialog" aria-modal aria-label="Pages">
         <div className="row">
           <h1 className="grow">Pages</h1>
           <button className="icon-button" aria-label="Close" title="Close" onClick={onClose}>

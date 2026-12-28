@@ -183,6 +183,12 @@ function App() {
     if (fresh) save({ ...settings, lastSeenVersion: version });
   }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The button that led here is gone from the page: the keyboard and a screen reader start at the new title.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus();
+  }, [view, editing]);
+
   // Settings arrive within milliseconds of startup, long before anyone opens the panel.
   if (!settings) return null;
 
@@ -253,6 +259,8 @@ function App() {
           </button>
         )}
         <h1
+          ref={heading}
+          tabIndex={-1}
           className={view === "home" && enabled.length > 0 && !editHome ? "grow wordmark" : "grow"}
           title={editHome ? (pages.length > 1 ? "Drag to move, or to another page" : "Drag to move, corner to resize") : undefined}
         >
@@ -291,6 +299,7 @@ function App() {
             <button
               key={t}
               className={view === t ? "on" : ""}
+              aria-current={view === t ? "page" : undefined}
               aria-label={t === "home" ? "Home" : categories[t].name}
               title={t === "home" ? "Home" : categories[t].name}
               onClick={() => startTransition(() => (setView(t), setGoTo(null)))}

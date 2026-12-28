@@ -1500,10 +1500,10 @@ button.vol-icon:hover {
 .dial-step:hover {
   background: rgb(var(--ink) / 0.14);
 }
-.dial:hover .dial-ring {
+.dial:is(:hover, :has(.dial-step:focus-visible)) .dial-ring {
   translate: -50% calc(-50% - 11px);
 }
-.dial:hover .dial-row {
+.dial:is(:hover, :has(.dial-step:focus-visible)) .dial-row {
   opacity: 1;
   translate: 0 0;
 }
@@ -3079,4 +3079,10 @@ html:not(.clear) body::after {
   .pomo.glass .pomo-main {
     transition: none;
   }
+}
+
+/* They take the keyboard when a view opens, not a click: no ring. */
+h1:focus,
+.tray:focus {
+  outline: none;
 }
