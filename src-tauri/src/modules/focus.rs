@@ -142,6 +142,8 @@ enum Msg {
 const MAX_MINUTES: u32 = 480;
 /// How long exiting waits for Do not disturb. A stuck Windows call mustn't keep Traywise open.
 const LEAVE_WAIT: Duration = Duration::from_secs(1);
+/// How long Windows may take to announce a switch the cycle made.
+const SETTLE: Duration = Duration::from_secs(2);
 /// Focus rounds before the long rest.
 const ROUNDS: u8 = 4;
 
@@ -214,13 +216,25 @@ impl Cycle {
     }
 }
 
-/// What Do not disturb should become when a phase starts (`None` for the cycle ending), from the two
-/// settings; None means leave it alone. `yours`: you had it on yourself, so the cycle never switches it off.
-fn dnd_for(entering: Option<Phase>, while_focusing: bool, during_rest: bool, yours: bool) -> Option<bool> {
-    match entering {
-        Some(Phase::Focus) => while_focusing.then_some(true),
-        Some(_) if during_rest => Some(true),
-        _ => (while_focusing && !yours).then_some(false),
+/// Whether the cycle wants Do not disturb on in a phase (`None` once it has ended), from the two settings.
+fn wants_dnd(phase: Option<Phase>, while_focusing: bool, during_rest: bool) -> bool {
+    match phase {
+        Some(Phase::Focus) => while_focusing,
+        Some(_) => during_rest,
+        None => false,
+    }
+}
+
+/// What to set Do not disturb to now, if anything. `held` is what it was before the cycle switched it on,
+/// while the cycle has it on: whatever that was comes back, so yours is never lost or left on.
+fn hold<T>(held: &mut Option<T>, wanted: bool, on: T, now: impl FnOnce() -> T) -> Option<T> {
+    match (wanted, held.is_some()) {
+        (true, false) => {
+            *held = Some(now());
+            Some(on)
+        }
+        (false, true) => held.take(),
+        _ => None,
     }
 }
 
@@ -284,26 +298,32 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         .inspect_err(|e| eprintln!("focus: quiet hours settings unavailable: {e}"))
         .ok();
     let watch = Watch::start(tx);
-    let switch = |on: bool| {
-        if let Some(settings) = &settings {
-            let id = HSTRING::from(if on { ON } else { OFF });
-            if let Err(e) = unsafe { settings.put_UserSelectedProfile(PCWSTR(id.as_ptr())) }.ok() {
-                eprintln!("focus: couldn't switch Do not disturb: {e}");
-            }
+    let set = |id: &HSTRING| {
+        if let Some(settings) = &settings
+            && let Err(e) = unsafe { settings.put_UserSelectedProfile(PCWSTR(id.as_ptr())) }.ok()
+        {
+            eprintln!("focus: couldn't switch Do not disturb: {e}");
         }
     };
+    // What you have it set to: off, priority only or alarms only.
+    let selected = || {
+        let mut id = PWSTR::null();
+        let read_it = settings.as_ref().is_some_and(|s| unsafe { s.get_UserSelectedProfile(&mut id) }.is_ok()) && !id.is_null();
+        let id = if read_it { crate::audio::take_string(id) } else { String::new() };
+        // Windows wouldn't say: go by whether it's on.
+        HSTRING::from(if id.is_empty() { if read() == Some(true) { ON } else { OFF } } else { &id })
+    };
     // Do not disturb follows the phase that is starting, per the two settings.
-    let enter = |phase: Option<Phase>, yours: bool| {
+    let enter = |phase: Option<Phase>, held: &mut Option<HSTRING>| {
         let s = app.state::<SettingsState>().get();
-        if let Some(on) = dnd_for(phase, s.focus_dnd_focus, s.focus_dnd_rest, yours) {
-            switch(on);
+        if let Some(id) = hold(held, wants_dnd(phase, s.focus_dnd_focus, s.focus_dnd_rest), HSTRING::from(ON), selected) {
+            set(&id);
         }
     };
     let mut cycle: Option<Cycle> = None;
-    // Whether Do not disturb was already on when the cycle started, or you switched it on during it.
-    let mut yours = false;
-    // Whether Do not disturb was on when `Leaving` ended the hold, for `Stayed` to put back.
-    let mut was_on = false;
+    // What Do not disturb was before the cycle switched it on, and when that was.
+    let mut held: Option<HSTRING> = None;
+    let mut held_at = Instant::now();
     loop {
         publish(&app, read(), cycle, settings.is_some() && watch.is_some());
 
@@ -314,19 +334,15 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
             }),
             None => rx.recv().unwrap_or(Msg::Stop),
         };
-        let now = Instant::now();
+        let (now, was_held) = (Instant::now(), held.is_some());
         match msg {
             Msg::Set(mode) => {
-                yours = mode == FocusMode::On;
-                switch(yours);
+                held = None; // your choice, so the cycle has nothing to put back
+                set(&HSTRING::from(if mode == FocusMode::On { ON } else { OFF }));
             }
             Msg::Start { focus, rest } => {
-                // Starting again during a cycle: it may be on because of that cycle.
-                if cycle.is_none() {
-                    yours = read() == Some(true);
-                }
                 cycle = Some(Cycle::start(focus, rest, app.state::<SettingsState>().get().focus_long_rest, now));
-                enter(Some(Phase::Focus), yours);
+                enter(Some(Phase::Focus), &mut held);
             }
             Msg::Control(action) => match (action, cycle.as_mut()) {
                 (FocusAction::Pause, Some(c)) => c.pause(now),
@@ -334,7 +350,7 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
                 (FocusAction::Skip | FocusAction::End, Some(_)) => {
                     let auto = app.state::<SettingsState>().get().focus_auto_next;
                     cycle = cycle.and_then(|c| if action == FocusAction::Skip { c.advance(now, auto) } else { None });
-                    enter(cycle.map(|c| c.phase), yours);
+                    enter(cycle.map(|c| c.phase), &mut held);
                 }
                 _ => {}
             },
@@ -344,23 +360,29 @@ fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
                     chime();
                 }
                 cycle = cycle.and_then(|c| c.advance(now, s.focus_auto_next));
-                enter(cycle.map(|c| c.phase), yours);
+                enter(cycle.map(|c| c.phase), &mut held);
             }
             Msg::Leaving(done) => {
-                if cycle.is_some() {
-                    was_on = read() == Some(true);
-                    enter(None, yours);
-                }
+                enter(None, &mut held);
                 // Before `publish`, whose tray update needs the main thread, which may be waiting right here.
                 let _ = done.send(());
             }
             Msg::Stayed => {
-                if std::mem::take(&mut was_on) {
-                    switch(true);
+                if cycle.is_some() {
+                    enter(cycle.map(|c| c.phase), &mut held);
                 }
             }
-            Msg::Changed => {}
+            // Switched off in Windows while the cycle had it on: yours now. (Not right after the cycle's own
+            // switch, whose announcement may still be on its way.)
+            Msg::Changed => {
+                if held.is_some() && read() == Some(false) && held_at.elapsed() > SETTLE {
+                    held = None;
+                }
+            }
             Msg::Stop => break,
+        }
+        if held.is_some() != was_held {
+            held_at = Instant::now();
         }
     }
     drop(watch);
@@ -566,16 +588,32 @@ mod tests {
         assert_eq!(c.remaining(now + Duration::from_secs(21 * 60)), Duration::from_secs(14 * 60));
     }
 
+    /// Do not disturb after each phase of `phases`, starting from `dnd`; `each` runs after a phase has started.
+    fn dnd_through(phases: &[Option<Phase>], mut dnd: &'static str, (mut focus, rest): (bool, bool), each: impl Fn(usize, &mut bool)) -> Vec<&'static str> {
+        let mut held = None;
+        let mut seen = Vec::new();
+        for (i, phase) in phases.iter().enumerate() {
+            if let Some(set) = hold(&mut held, wants_dnd(*phase, focus, rest), "on", || dnd) {
+                dnd = set;
+            }
+            seen.push(dnd);
+            each(i, &mut focus);
+        }
+        seen
+    }
+
     #[test]
-    fn do_not_disturb_follows_the_phase() {
+    fn do_not_disturb_follows_the_phase_and_comes_back() {
         use Phase::*;
-        assert_eq!(dnd_for(Some(Focus), true, false, false), Some(true));
-        assert_eq!(dnd_for(Some(Rest), true, false, false), Some(false), "off for the rest");
-        assert_eq!(dnd_for(Some(LongRest), true, true, false), Some(true), "kept on through rests");
-        assert_eq!(dnd_for(None, true, true, false), Some(false), "off when the cycle ends");
-        assert_eq!(dnd_for(Some(Focus), false, false, false), None, "setting off: never touched");
-        assert_eq!(dnd_for(None, false, true, false), None);
-        assert_eq!(dnd_for(Some(Rest), true, false, true), None, "yours: stays on for the rest");
-        assert_eq!(dnd_for(None, true, false, true), None, "yours: stays on when the cycle ends");
+        let cycle = [Some(Focus), Some(Rest), Some(Focus), Some(LongRest), None];
+        let run = |dnd, settings| dnd_through(&cycle, dnd, settings, |_, _| ());
+        assert_eq!(run("off", (true, false)), ["on", "off", "on", "off", "off"]);
+        assert_eq!(run("off", (true, true)), ["on", "on", "on", "on", "off"], "kept on through rests");
+        assert_eq!(run("off", (false, true)), ["off", "on", "off", "on", "off"], "only during rests");
+        assert_eq!(run("off", (false, false)), ["off"; 5], "never touched");
+        assert_eq!(run("on", (true, false)), ["on"; 5], "yours: never switched off");
+        assert_eq!(run("alarms", (true, false)), ["on", "alarms", "on", "alarms", "alarms"], "alarms only comes back");
+        let switched = dnd_through(&cycle, "off", (true, false), |i, focus| *focus &= i != 0);
+        assert_eq!(switched, ["on", "off", "off", "off", "off"], "the setting switched off during round 1");
     }
 }
