@@ -9,7 +9,6 @@
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -103,7 +102,15 @@ fn read() -> PowerState {
 /// too), 2: Energy saver on.
 static SAVER: AtomicU8 = AtomicU8::new(0);
 
+/// Whether Energy saver was on when the app started, from Windows' first answer.
+static AT_START: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+pub fn saver_at_start() -> bool {
+    AT_START.get() == Some(&true)
+}
+
 unsafe extern "system" fn on_effective_mode(mode: EFFECTIVE_POWER_MODE, _: *const c_void) {
+    AT_START.get_or_init(|| mode == EffectivePowerModeBatterySaver || switched_on());
     SAVER.store(if mode == EffectivePowerModeBatterySaver { 2 } else { 1 }, Ordering::Relaxed);
 }
 
@@ -112,15 +119,7 @@ unsafe extern "system" fn on_effective_mode(mode: EFFECTIVE_POWER_MODE, _: *cons
 pub fn watch_energy_saver() {
     let mut handle = ptr::null_mut();
     // shortcut: never unregistered; it lives as long as the app does.
-    let registered = unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_effective_mode), None, &mut handle) };
-    if registered.is_ok() {
-        for _ in 0..150 {
-            if SAVER.load(Ordering::Relaxed) != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    }
+    let _ = unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_effective_mode), None, &mut handle) };
 }
 
 /// Tells Focus and Keep awake when the PC wakes up, for as long as the app runs. Costs nothing meanwhile.
@@ -198,7 +197,13 @@ fn switched_on() -> bool {
     status.is_ok() && value == 1
 }
 
+/// Only sent while the panel is open: opening reads it all again.
+static VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn publish(app: &AppHandle) {
+    if !VISIBLE.load(Ordering::Relaxed) {
+        return;
+    }
     let _ = PowerChanged(read()).emit(app);
 }
 
@@ -230,6 +235,7 @@ impl Module for Power {
     }
 
     fn panel_visible(&mut self, visible: bool) {
+        VISIBLE.store(visible, Ordering::Relaxed);
         if visible {
             // Fine on the UI thread: a few quick local reads, nothing that makes Windows wait.
             publish(&self.app);

@@ -60,17 +60,10 @@ pub struct PanelState {
     ready: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     /// The Glass look's blur, while that look is on.
     glass: Mutex<Option<Glass>>,
-    /// Energy saver was on when the app started: Windows draws no blur for the whole run (made anew
-    /// or not, it stays a solid fill), so the UI paints a solid tint. (Turning it on later leaves the
-    /// blur alone.) Once it's off again the app restarts when the panel hides (`hide_now`).
-    no_blur: AtomicBool,
 }
 
 pub fn create(app: &tauri::App) -> tauri::Result<()> {
     app.manage(PanelState::default());
-    if crate::modules::power::energy_saver_state() == Some(true) {
-        app.state::<PanelState>().no_blur.store(true, Ordering::Relaxed);
-    }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title("Traywise")
         .inner_size(WIDTH, HEIGHT)
@@ -283,7 +276,7 @@ fn show(win: &WebviewWindow) {
         page_state(win, None);
     }
     win.state::<Modules>().panel_visible(true);
-    let no_blur = win.state::<PanelState>().no_blur.load(Ordering::Relaxed);
+    let no_blur = crate::modules::power::saver_at_start();
     let _ = PanelShown { backdrop, hover, no_blur }.emit(win);
 }
 
@@ -388,7 +381,7 @@ fn hide_now(win: &WebviewWindow) {
 /// Keep awake is running, which a restart would end.
 fn restart_for_blur(win: &WebviewWindow) {
     let app = win.app_handle();
-    if win.state::<PanelState>().no_blur.load(Ordering::Relaxed)
+    if crate::modules::power::saver_at_start()
         && win.state::<SettingsState>().get().look == Look::Glass
         && !win.state::<SettingsState>().get().glass_clear
         && crate::modules::power::energy_saver_state() == Some(false)
