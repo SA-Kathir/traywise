@@ -496,6 +496,17 @@
   bottom: 6px;
   color: var(--tw-text-tertiary);
 }
+/* 2x1: a slightly smaller icon well, so longer names keep clear of the edge. */
+.look-dot .tile.size-2x1 .tile-main {
+  column-gap: 8px;
+}
+.look-dot .tile.size-2x1:not(:has(.tile-detail .num)) .tile-icon {
+  width: 32px;
+  height: 32px;
+}
+.look-dot .size-2x1:has(.tile-detail .num) .tile-label {
+  white-space: nowrap;
+}
 
 /* Switched on: the inverted plate with a small accent "live" dot 12 px from the top right. */
 .look-dot .tile.on {
@@ -1175,6 +1186,19 @@
   text-transform: none;
   color: inherit;
 }
+/* The gear is a button too, but mustn't make the title taller than while a cycle runs. */
+.look-dot .pomo .pomo-gear {
+  min-height: 0;
+  padding: 0 4px;
+}
+.look-dot .tile.pomo .tile-title .tile-icon {
+  width: auto;
+  height: auto;
+  background: none;
+}
+.look-dot .pomo.size-4x2 .pomo-main {
+  gap: 12px;
+}
 .look-dot .pomo .tile-icon,
 .look-dot .pomo.on .tile-icon {
   width: auto;
@@ -1342,6 +1366,10 @@
 .look-dot section > button.net-row {
   width: calc(100% + 16px);
 }
+.look-dot section > .link-row {
+  width: calc(100% + 16px);
+  padding-inline: 8px;
+}
 
 /* ---- OCR-A sizes ------------------------------------------------------------------------------ */
 
@@ -1411,9 +1439,11 @@
 /* Glass with a hairline; the picked one is the inverted plate. */
 .look-dot .segmented.project-grid {
   gap: 6px;
+  padding: 0;
   border-radius: 0;
   background: none;
 }
+
 .look-dot .segmented.project-grid button {
   min-height: 40px;
   padding: 0 10px;
