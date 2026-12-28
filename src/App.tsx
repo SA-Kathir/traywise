@@ -78,23 +78,6 @@ function App() {
     getVersion().then(setVersion);
   }, []);
 
-  // The panel's accent edge (dot.css) brightens where the pointer is.
-  useEffect(() => {
-    let frame = 0;
-    const move = (e: globalThis.PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        document.body.style.setProperty("--gx", `${e.clientX}px`);
-        document.body.style.setProperty("--gy", `${e.clientY}px`);
-      });
-    };
-    addEventListener("pointermove", move);
-    return () => {
-      removeEventListener("pointermove", move);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
   useEffect(() => {
     // Opened from the screen's edge: close it once the mouse has left (and not come back, or
     // clicked in, within LEAVE_MS), or if it never comes in at all.
