@@ -50,7 +50,7 @@ export default function Tiles({ kind, size }: TileProps) {
   if (connectivity) {
     const air = kind === "airplane";
     const on = air ? state.airplane : state.hotspot;
-    const label = air ? "Airplane mode" : "Hotspot";
+    const label = air ? "Airplane mode" : "Mobile hotspot";
     return (
       <Tile
         size={size}
@@ -67,7 +67,7 @@ export default function Tiles({ kind, size }: TileProps) {
       size={size}
       icon={LOCK}
       label="Lock"
-      detail={size === "1x1" ? "Lock" : "Lock this PC"}
+      detail={size === "1x1" ? "Lock" : "This PC"}
       onToggle={() => report("Lock", commands.quickTogglesLock())}
     />
   );

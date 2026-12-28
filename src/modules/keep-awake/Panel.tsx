@@ -43,7 +43,7 @@ export function Tiles({ size, open }: TileProps) {
         ? size === "1x1"
           ? clock(left)
           : `${clock(left)} left`
-        : (condition(state) ?? (state.active ? "On" : size === "1x1" ? "Off" : "Off · tap to keep awake"));
+        : (condition(state, size === "1x1") ?? (state.active ? "On" : "Off"));
     return (
       <Tile size={size} icon={state.active ? AWAKE : ASLEEP} label="Keep awake" detail={detail} on={state.mode !== "off"} onToggle={toggle} onOpen={open} />
     );
@@ -167,7 +167,7 @@ function Controls({ state }: { state: KeepAwakeState }) {
           onClick={() => setMode(left === null ? { minutes } : "off")}
           title={left === null ? "Start the timer" : "Stop the timer"}
         >
-          {left === null ? `Timer: ${duration(minutes)}` : <Num text={`${clock(left)} left`} />}
+          {left === null ? `Start ${duration(minutes)}` : <Num text={`${clock(left)} left`} />}
         </button>
         <button aria-label="More time" onClick={() => step(1)}>
           +
@@ -178,10 +178,11 @@ function Controls({ state }: { state: KeepAwakeState }) {
 }
 
 /** What pauses it, or what the Plugged in and Docked modes go by, on the tile. Null in the other modes. */
-function condition({ mode, active, batteryLow }: KeepAwakeState) {
+function condition({ mode, active, batteryLow }: KeepAwakeState, tiny = false) {
+  if (tiny && !active && (batteryLow || mode === "whilePluggedIn" || mode === "whileExternalDisplay")) return "Paused";
   if (batteryLow) return "Battery low";
-  if (mode === "whilePluggedIn") return active ? "While plugged in" : "Paused on battery";
-  if (mode === "whileExternalDisplay") return active ? "While docked" : "No external screen";
+  if (mode === "whilePluggedIn") return active ? (tiny ? "On" : "Plugged in") : "On battery";
+  if (mode === "whileExternalDisplay") return active ? "Docked" : "Undocked";
   return null;
 }
 

@@ -6,7 +6,7 @@ const power: ModuleUi = {
   icon: String.fromCodePoint(0xec49), // Segoe Fluent "Speed Medium"
   category: "system",
   description: "Power mode, battery",
-  idle: "waits for power",
+  idle: "waits for changes",
   tiles: {
     mode: { name: "Power mode", sizes: ["1x1", "2x1"] },
     battery: { name: "Battery", sizes: ["1x1", "2x1"] },

@@ -26,7 +26,7 @@ export function Tiles({ size, open }: TileProps) {
   // 1×1: on or off ("Bluetooth" doesn't fit in the Dot look's OCR-A).
   const detail =
     s.on === null
-      ? "Not available"
+      ? (size === "1x1" ? "N/A" : "Unavailable")
       : !s.on
         ? "Off"
         : connected.length > 0
@@ -35,7 +35,7 @@ export function Tiles({ size, open }: TileProps) {
             : connected[0].name + (connected.length > 1 ? ` +${connected.length - 1}` : "")
           : size === "1x1"
             ? "On"
-            : "Nothing connected";
+            : "No devices";
   return (
     <Tile
       size={size}

@@ -67,7 +67,7 @@ export function Tiles({ kind, size, open }: TileProps) {
   if (kind === "project") return <ProjectTile project={state.project} size={size} open={open} />;
   if (kind === "refresh") return <RefreshTile displays={state.displays} size={size} open={open} />;
   const main = state.displays.find((d) => d.brightness !== null);
-  if (!main) return <Tile size={size} icon={SUN} label="Brightness" detail="Can't change" onOpen={open} />;
+  if (!main) return <Tile size={size} icon={SUN} label="Brightness" detail="No control" onOpen={open} />;
   const level = main.brightness!;
   const changeable = state.displays.filter((d) => d.brightness !== null);
   // The sliders variant: a slider for each screen (three fit).
@@ -158,7 +158,7 @@ function Bar({ display }: { display: Display }) {
 function RefreshTile({ displays, size, open }: { displays: Display[]; size: TileProps["size"]; open: () => void }) {
   const screen = displays.find((d) => d.refresh);
   const refresh = screen?.refresh;
-  if (!screen || !refresh) return <Tile size={size} icon={REFRESH} label="Refresh rate" detail="Can't change" onOpen={open} />;
+  if (!screen || !refresh) return <Tile size={size} icon={REFRESH} label="Refresh rate" detail="Fixed rate" onOpen={open} />;
   const { now, rates } = refresh;
   const next = rates[(rates.indexOf(now) + 1) % rates.length];
   return (

@@ -41,7 +41,7 @@ export function Tiles({ size, open }: TileProps) {
         size={size}
         icon={s?.playing ? PAUSE : s ? PLAY : nowPlaying.icon}
         label={s ? s.title || s.app : "Now playing"}
-        detail={!s ? "Nothing playing" : s.playing ? "Playing" : "Paused"}
+        detail={!s ? "Not playing" : s.playing ? "Playing" : "Paused"}
         on={s?.playing}
         onToggle={s?.can.playPause ? () => control(s, "playPause") : undefined}
         onOpen={open}

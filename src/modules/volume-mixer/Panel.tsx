@@ -102,7 +102,7 @@ export function Tiles({ kind, size, open }: TileProps) {
         </>
       )}
       <div className="vol-bar">
-        <VolumeSlider name="Master" value={level} real={master.volume} onChange={setVolume("master", master.muted)} bare />
+        <VolumeSlider name="Volume" value={level} real={master.volume} onChange={setVolume("master", master.muted)} bare />
         <button className="vol-icon" aria-label={master.muted ? "Unmute" : "Mute"} title={master.muted ? "Unmute" : "Mute"} onClick={mute}>
           {master.muted ? MUTED : SPEAKER}
         </button>
@@ -145,7 +145,7 @@ export default function Panel() {
 
   return (
     <>
-      <Row name="Master" glyph={DEVICE} volume={state.master.volume} muted={state.master.muted} target="master" />
+      <Row name="Volume" glyph={DEVICE} volume={state.master.volume} muted={state.master.muted} target="master" />
       {state.apps.map((app) => (
         <Fragment key={app.pid}>
           <Row

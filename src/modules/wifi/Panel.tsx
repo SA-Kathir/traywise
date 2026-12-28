@@ -28,11 +28,11 @@ export function Tiles({ size, open }: TileProps) {
     size === "1x1"
       ? "Wi-Fi"
       : s.on === null
-      ? "Not available"
+      ? "Unavailable"
       : !s.on
         ? "Off"
         : !name
-          ? "Not connected"
+          ? "No network"
           : size === "2x2" && s.connected?.band
             ? `${name} · ${s.connected.band}`
             : name;
