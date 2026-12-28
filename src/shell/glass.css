@@ -1,7 +1,7 @@
-/* The Glass look: glass over a blurred desktop. Windows draws the blur behind the transparent panel, and
-   bends it under the panel's edge and under every tile, card and bar, with a rim lit in the blur's own colours
-   (src-tauri/src/shell/glass.rs). This file paints only what sits on top of that: thin tints, an even edge, soft
-   shadows. Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode). */
+/* The Glass look: liquid glass over the desktop. Windows draws the glass behind the transparent page: the panel and
+   every tile, card and bar are lenses that show the desktop, a little blurred, and bend it at their rims
+   (src-tauri/src/shell/glass.rs). This file paints only what sits on top of that: thin tints, an even edge, the light
+   on the rims, soft shadows. Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode). */
 
 .look-glass {
   /* The drop shadow every tile, card, bar and pill has: none for now (a transparent one keeps the lists valid). */
@@ -27,6 +27,8 @@
   --tw-glass-rim: rgb(255 255 255 / 0.08);
   /* The one edge everything has: the same thickness and strength all the way round. */
   --tw-glass-edge: rgb(255 255 255 / 0.17);
+  /* Light caught by the thickness of the glass: at the top left, and less at the bottom right. */
+  --tw-glass-light: inset 1px 2px 4px -2px rgb(255 255 255 / 0.6), inset -1px -2px 4px -2px rgb(255 255 255 / 0.3);
   /* Two real pixels at 125 to 150 %: one alone looks thinner round a corner than along a side. */
   --tw-glass-edge-width: 1.7px;
   /* Corners: the panel is square, the tiles and bars on it slightly round, what sits in those less so. */
@@ -82,13 +84,13 @@ html.look-glass::after {
 
 /* ---- Cards and tiles ----------------------------------------------------------------------- */
 
-/* A thin tint on the piece of glass Windows draws under it, and an even edge. (The edge is a border, not a
+/* A thin tint on the lens Windows draws under it, the light on its rim, and an even edge. (The edge is a border, not a
    ring cut out of a gradient: that came out thinner round the corners.) */
 .look-glass :is(section, .tile, .stats) {
   border: none;
   border-radius: var(--tw-glass-radius);
   background: var(--tw-glass-slab);
-  box-shadow: var(--tw-glass-drop);
+  box-shadow: var(--tw-glass-light), var(--tw-glass-drop);
 }
 .look-glass :is(section, .tile, .stats, .tabs, .page-dots)::after {
   content: "";
@@ -311,19 +313,19 @@ html.look-glass::before {
 
 /* ---- Clear background ----------------------------------------------------------------------------- */
 
-/* The same glass turned down: the panel lets the sharp desktop through, and each tile bends and blurs its own
-   piece of it (glass.rs has how much of each is there). The tints do more of the work of keeping text readable, and
-   the title and its buttons get a bar of their own. */
+/* The same glass, nearly without blur (glass.rs): the desktop is plain to see through the panel, and flows round the
+   rims of the panel and the tiles. The tiles are a little darker, more so over a bright desktop, to keep text
+   readable, and the title and its buttons get a bar of their own. */
 .look-glass.glass-clear {
-  --tw-glass-frost: rgb(14 17 22 / calc(0.12 + var(--backdrop, 0) * 0.34));
-  --tw-glass-slab: rgb(14 17 22 / calc(0.14 + var(--backdrop, 0) * 0.46));
-  --lit-under: calc(0.06 + var(--backdrop, 0) * 0.12);
+  --tw-glass-frost: rgb(14 17 22 / calc(0.04 + var(--backdrop, 0) * 0.2));
+  --tw-glass-slab: rgb(14 17 22 / calc(0.14 + var(--backdrop, 0) * 0.5));
+  --lit-under: calc(0.06 + var(--backdrop, 0) * 0.2);
 }
 .glass-clear.panel > header {
   padding: 5px 5px 5px 14px;
   border-radius: var(--tw-glass-radius);
   background: var(--tw-glass-slab);
-  box-shadow: inset 0 0 0 1px var(--tw-glass-edge), var(--tw-glass-drop);
+  box-shadow: inset 0 0 0 1px var(--tw-glass-edge), var(--tw-glass-light), var(--tw-glass-drop);
 }
 .glass-clear.panel .tabs {
   background: var(--tw-glass-slab);
@@ -353,43 +355,35 @@ html.look-glass body::after {
 .look-glass.glass-vivid {
   --tw-glass-drop: 0 8px 18px -8px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.2);
 }
-/* Switched on: a pane of coloured glass. The bent blur under it (with a brighter rim, glass.rs) shows through an
-   even body of the accent, a little lighter at the top where the light falls. White text; no neon. Over a bright
-   desktop the body is darker, so the text still reads. */
+/* Switched on: frosted glass held up to the light (darker under the tint over a bright desktop, so the white text
+   reads). Milky in the accent, brightest where the light comes in at the top and along its edges. */
 .glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on) {
   --lit: var(--tw-glass-blue);
   --lit-soft: var(--tw-glass-accent);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--lit-soft) var(--lit-top, 30%), transparent), transparent 70%),
-    linear-gradient(color-mix(in srgb, var(--lit) var(--lit-body, 50%), transparent) 0 0),
-    linear-gradient(rgb(14 17 22 / calc(var(--lit-under, 0) + var(--backdrop, 0) * 0.66)) 0 0);
+    radial-gradient(120% 90% at 50% -10%, color-mix(in srgb, var(--lit-soft) 42%, transparent), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--lit) 34%, transparent) 0 0),
+    linear-gradient(rgb(14 17 22 / calc(var(--lit-under, 0) + var(--backdrop, 0) * 0.68)) 0 0);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.28),
-    0 6px 14px -8px rgb(0 0 0 / 0.6);
+    inset 0 0 14px -2px color-mix(in srgb, var(--lit-soft) 55%, transparent),
+    inset 0 1px 1px rgb(255 255 255 / 0.35),
+    0 6px 18px -6px color-mix(in srgb, var(--lit) 55%, transparent);
   color: #fff;
 }
-/* Amber and green are lighter colours: less of them, or white text wouldn't read. */
-.glass-vivid:is(.accent-amber, .accent-green),
-.glass-vivid .tile.pomo.rest.on {
-  --lit-top: 14%;
-  --lit-body: 42%;
-}
 .glass-vivid .tile.on .tile-detail {
-  color: rgb(255 255 255 / 0.88);
+  color: rgb(255 255 255 / 0.86);
 }
-.glass-vivid .tile.on::after,
-.glass-vivid .segmented button.on::after,
-.glass-vivid .tabs button.on::after {
+.glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on)::after {
   content: "";
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: var(--tw-glass-edge-width) solid color-mix(in srgb, var(--lit-soft) 70%, #fff);
+  border: var(--tw-glass-edge-width) solid color-mix(in srgb, var(--lit-soft) 62%, transparent);
   border-radius: inherit;
   pointer-events: none;
 }
 .glass-vivid .tile.on:hover::after {
-  border-color: #fff;
+  border-color: color-mix(in srgb, var(--lit-soft) 60%, #fff);
 }
 /* Focus's break has a colour of its own. */
 .glass-vivid .tile.pomo.rest.on {
@@ -441,9 +435,9 @@ html.look-glass body::after {
   inset: 0;
   border-radius: inherit !important;
 }
-/* From the lit tab's own glass (--clear 0) to clear glass (1), and back as it settles. */
+/* From the lit tab (--clear 0) to a drop of clearer glass in the same accent (1), and back as it settles. */
 .drop > .on {
-  opacity: calc(1 - var(--clear));
+  opacity: calc(1 - var(--clear) * 0.45);
 }
 .drop-view {
   overflow: hidden;
@@ -461,11 +455,10 @@ html.look-glass body::after {
 }
 .drop > i {
   opacity: var(--clear);
-  background: rgb(255 255 255 / 0.07);
   box-shadow:
     0 8px 18px -6px rgb(0 0 0 / 0.55),
-    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    0 4px 16px -4px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-accent) 55%, #fff),
     inset 2px 3px 5px -2px rgb(255 255 255 / 0.75),
-    inset -2px -3px 5px -2px rgb(255 255 255 / 0.4),
-    inset 0 0 12px rgb(255 255 255 / 0.1);
+    inset -2px -3px 5px -2px color-mix(in srgb, var(--tw-glass-accent) 60%, #fff);
 }
