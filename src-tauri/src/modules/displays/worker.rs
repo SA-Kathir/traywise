@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::ptr;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
@@ -39,19 +40,20 @@ use crate::audio::with_com;
 /// The VCP code for brightness (DDC/CI's "luminance").
 const BRIGHTNESS: u8 = 0x10;
 
-pub fn run(app: AppHandle, rx: Receiver<Msg>) {
+/// `run`: which start of the module this is. Nothing is published for one that has been stopped since.
+pub fn run(app: AppHandle, rx: Receiver<Msg>, run: u32) {
     with_com("displays", || {
         // Open only while the panel is.
         let mut screens: Option<Screens> = None;
         while let Ok(first) = rx.recv() {
             for msg in coalesce(std::iter::once(first).chain(rx.try_iter()).collect()) {
                 match msg {
-                    Msg::PanelVisible(true) => screens = Some(refresh(&app)),
+                    Msg::PanelVisible(true) => screens = Some(refresh(&app, run)),
                     Msg::PanelVisible(false) => screens = None,
                     Msg::Brightness(id, percent) => {
                         if let Some(screens) = &screens {
                             screens.set(&id, percent);
-                            remember(&app, &id, percent);
+                            remember(&app, run, &id, percent);
                         }
                     }
                     Msg::Refresh(id, hz) => {
@@ -61,7 +63,7 @@ pub fn run(app: AppHandle, rx: Receiver<Msg>) {
                             // wait before reading again, instead of listening for display changes.
                             std::thread::sleep(Duration::from_millis(700));
                         }
-                        screens = Some(refresh(&app));
+                        screens = Some(refresh(&app, run));
                     }
                     Msg::Project(project) => {
                         drop(screens.take()); // the handles are about to go stale
@@ -69,7 +71,7 @@ pub fn run(app: AppHandle, rx: Receiver<Msg>) {
                         // shortcut: screens take a moment to come up after a switch; one fixed wait
                         // instead of listening for display changes. Listen if it often reads too early.
                         std::thread::sleep(Duration::from_millis(1500));
-                        screens = Some(refresh(&app));
+                        screens = Some(refresh(&app, run));
                     }
                     Msg::Stop => return Ok(()),
                 }
@@ -80,19 +82,23 @@ pub fn run(app: AppHandle, rx: Receiver<Msg>) {
 }
 
 /// Reads the screens, publishes them, and keeps what's needed to change their brightness.
-fn refresh(app: &AppHandle) -> Screens {
+fn refresh(app: &AppHandle, run: u32) -> Screens {
     let (screens, state) = Screens::read();
-    *app.state::<Shared>().state.lock().unwrap() = state.clone();
-    let _ = DisplaysChanged(state).emit(app);
+    let shared = app.state::<Shared>();
+    let mut current = shared.state.lock().unwrap();
+    if shared.run.load(Ordering::Relaxed) == run {
+        *current = state.clone();
+        let _ = DisplaysChanged(state).emit(app);
+    }
     screens
 }
 
 /// Stores a new level and tells every tile showing that screen (the slider being dragged shows
 /// its own position meanwhile, so the echo doesn't fight it).
-fn remember(app: &AppHandle, id: &str, percent: u8) {
+fn remember(app: &AppHandle, run: u32, id: &str, percent: u8) {
     let shared = app.state::<Shared>();
     let mut state = shared.state.lock().unwrap();
-    if let Some(d) = state.displays.iter_mut().find(|d| d.id == id) {
+    if shared.run.load(Ordering::Relaxed) == run && let Some(d) = state.displays.iter_mut().find(|d| d.id == id) {
         d.brightness = Some(percent);
         let _ = DisplaysChanged(state.clone()).emit(app);
     }
@@ -102,6 +108,7 @@ fn remember(app: &AppHandle, id: &str, percent: u8) {
 /// monitor's DDC/CI handle with its maximum.
 struct Screens {
     internal: Option<Wmi>,
+    internal_id: String,
     external: HashMap<String, (HANDLE, u32)>,
     /// Every handle Windows gave out, to give back.
     physical: Vec<PHYSICAL_MONITOR>,
@@ -111,7 +118,7 @@ struct Screens {
 
 impl Screens {
     fn read() -> (Self, DisplaysState) {
-        let mut screens = Screens { internal: None, external: HashMap::new(), physical: Vec::new(), sources: HashMap::new() };
+        let mut screens = Screens { internal: None, internal_id: String::new(), external: HashMap::new(), physical: Vec::new(), sources: HashMap::new() };
         let mut displays = Vec::new();
         let monitors = monitors();
         // Targets (screens) grouped by source (what Windows draws): in Duplicate, two screens share one.
@@ -136,6 +143,7 @@ impl Screens {
             let mut capable = capable.into_iter();
             for t in targets {
                 let brightness = if t.internal {
+                    screens.internal_id = t.id.clone();
                     screens.internal = Wmi::connect().inspect_err(|e| eprintln!("displays: WMI: {e}")).ok();
                     screens.internal.as_ref().and_then(|w| w.brightness().ok())
                 } else {
@@ -188,7 +196,8 @@ impl Screens {
             if !sent {
                 eprintln!("displays: monitor {id} didn't take the brightness");
             }
-        } else if let Some(wmi) = &self.internal
+        } else if id == self.internal_id
+            && let Some(wmi) = &self.internal
             && let Err(e) = wmi.set_brightness(percent)
         {
             eprintln!("displays: couldn't set the laptop screen's brightness: {e}");
