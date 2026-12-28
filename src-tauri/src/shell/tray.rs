@@ -3,6 +3,7 @@
 //! are muted or Keep awake is on, it gets a dot in a corner and a line in its tooltip.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -15,7 +16,7 @@ use crate::modules::{audio_devices, focus, keep_awake};
 use crate::settings::{FocusPreset, Settings};
 use crate::module::ModuleId;
 
-const ID: &str = "main";
+pub const ID: &str = "main";
 const MUTED: [u8; 3] = [0xe5, 0x48, 0x4d]; // the muted badge's red disc, bottom right
 const AWAKE: [u8; 3] = [0xff, 0xff, 0xff]; // the Keep awake cup, top right
 
@@ -47,19 +48,26 @@ struct Status {
     focus_paused: Option<bool>,
 }
 
-pub fn create(app: &tauri::App) -> tauri::Result<()> {
-    app.manage(Mutex::new(Status::default()));
+/// The icon or tooltip couldn't be drawn (no taskbar yet, or Explorer is restarting), so it shows an old state.
+static STALE: AtomicBool = AtomicBool::new(false);
+
+/// Makes the tray icon: at startup, and again if an update took it away and then didn't start.
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    app.manage(Mutex::new(Status::default())); // (keeps the one that's there)
+    app.manage(Mutex::new(None::<Lines>));
+    *app.state::<Mutex<Option<Lines>>>().lock().unwrap() = None;
     TrayIconBuilder::with_id(ID)
         .icon(tray_icon())
         .tooltip("Traywise")
-        .menu(&menu(app.handle(), &Status::default())?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "quit" => app.exit(0),
             "settings" => panel::open_settings(app),
             "mics" => toggle_mics(app),
-            "focus-pause" => focus_control(app, focus::FocusAction::Pause),
-            "focus-resume" => focus_control(app, focus::FocusAction::Resume),
+            "focus-pause" => {
+                let paused = app.state::<Mutex<Status>>().lock().unwrap().focus_paused == Some(true);
+                focus_control(app, if paused { focus::FocusAction::Resume } else { focus::FocusAction::Pause });
+            }
             "focus-skip" => focus_control(app, focus::FocusAction::Skip),
             "focus-end" => focus_control(app, focus::FocusAction::End),
             id => {
@@ -75,6 +83,9 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, event| {
+            if matches!(event, TrayIconEvent::Enter { .. }) && STALE.load(Ordering::Relaxed) {
+                redraw(tray.app_handle());
+            }
             if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, .. } = event {
                 match button {
                     MouseButton::Left => panel::toggle(tray.app_handle()),
@@ -84,13 +95,14 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    redraw(app);
     Ok(())
 }
 
 /// Mutes every microphone, or unmutes them. Does nothing while Audio devices is off.
 fn toggle_mics(app: &AppHandle) {
-    let muted = app.state::<Mutex<Status>>().lock().unwrap().mics_muted;
-    let _ = audio_devices::audio_devices_mute_mics(app.state(), !muted);
+    audio_devices::toggle_mics(app);
+    redraw(app); // Windows ticks the line on a click by itself, also when there's no microphone to mute
 }
 
 fn focus_control(app: &AppHandle, action: focus::FocusAction) {
@@ -101,41 +113,86 @@ fn focus_control(app: &AppHandle, action: focus::FocusAction) {
 const AWAKE_MODES: [(&str, Mode); 4] =
     [("Off", Mode::Off), ("For 30 minutes", Mode::Minutes(30)), ("For 1 hour", Mode::Minutes(60)), ("Until turned off", Mode::On)];
 
-/// The right-click menu for the current state: the lines of a module only while it's on.
-fn menu(app: &AppHandle, status: &Status) -> tauri::Result<Menu<tauri::Wry>> {
-    let menu = Menu::new(app)?;
-    menu.append(&MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?)?;
-    if status.mics_available || status.awake_available || status.focus_available {
-        menu.append(&PredefinedMenuItem::separator(app)?)?;
+/// The right-click menu's lines that change while it's up. The menu itself is only made again when a module
+/// is switched on or off or Focus's lengths change: swapping it loses a click made while it's open, and
+/// Windows runs out of numbers for the lines after some thousands.
+struct Lines {
+    /// What the menu was made for.
+    made_for: (bool, bool, bool, Vec<FocusPreset>),
+    mics: CheckMenuItem<tauri::Wry>,
+    awake: Vec<(Mode, CheckMenuItem<tauri::Wry>)>,
+    focus_starts: Vec<MenuItem<tauri::Wry>>,
+    focus_pause: MenuItem<tauri::Wry>,
+    /// Next phase and End.
+    focus_running: [MenuItem<tauri::Wry>; 2],
+}
+
+impl Lines {
+    fn wanted(status: &Status) -> (bool, bool, bool, Vec<FocusPreset>) {
+        (status.mics_available, status.awake_available, status.focus_available, status.focus_presets.clone())
     }
-    if status.mics_available {
-        menu.append(&CheckMenuItem::with_id(app, "mics", "Mute microphones", true, status.mics_muted, None::<&str>)?)?;
-    }
-    if status.awake_available {
-        let awake = Submenu::new(app, "Keep awake", true)?;
-        for (label, mode) in AWAKE_MODES {
-            awake.append(&CheckMenuItem::with_id(app, label, label, true, status.awake_mode == mode, None::<&str>)?)?;
+
+    /// The menu, with the lines of a module only while it's on.
+    fn make(app: &AppHandle, status: &Status) -> tauri::Result<(Menu<tauri::Wry>, Self)> {
+        let item = |id: &str, label: &str| MenuItem::with_id(app, id, label, true, None::<&str>);
+        let check = |id: &str, label: &str| CheckMenuItem::with_id(app, id, label, true, false, None::<&str>);
+        let starts = status.focus_presets.iter().enumerate();
+        let lines = Self {
+            made_for: Self::wanted(status),
+            mics: check("mics", "Mute microphones")?,
+            awake: AWAKE_MODES.iter().map(|(label, mode)| Ok((*mode, check(label, label)?))).collect::<tauri::Result<_>>()?,
+            focus_starts: starts.map(|(i, p)| item(&format!("focus-start-{i}"), &format!("Start {}/{}", p.focus, p.rest))).collect::<tauri::Result<_>>()?,
+            focus_pause: item("focus-pause", "Pause")?,
+            focus_running: [item("focus-skip", "Next phase")?, item("focus-end", "End")?],
+        };
+        let menu = Menu::new(app)?;
+        menu.append(&item("settings", "Settings")?)?;
+        if status.mics_available || status.awake_available || status.focus_available {
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
         }
-        menu.append(&awake)?;
-    }
-    if status.focus_available {
-        let focus = Submenu::new(app, "Focus", true)?;
-        let line = |id: String, label: String| focus.append(&MenuItem::with_id(app, id, label, true, None::<&str>)?);
-        if let Some(paused) = status.focus_paused {
-            let (id, label) = if paused { ("focus-resume", "Resume") } else { ("focus-pause", "Pause") };
-            line(id.into(), label.into())?;
-            line("focus-skip".into(), "Next phase".into())?;
-            line("focus-end".into(), "End".into())?;
-        } else {
-            for (i, p) in status.focus_presets.iter().enumerate() {
-                line(format!("focus-start-{i}"), format!("Start {}/{}", p.focus, p.rest))?;
+        if status.mics_available {
+            menu.append(&lines.mics)?;
+        }
+        if status.awake_available {
+            let awake = Submenu::new(app, "Keep awake", true)?;
+            for (_, line) in &lines.awake {
+                awake.append(line)?;
             }
+            menu.append(&awake)?;
         }
-        menu.append(&focus)?;
+        if status.focus_available {
+            let focus = Submenu::new(app, "Focus", true)?;
+            for line in &lines.focus_starts {
+                focus.append(line)?;
+            }
+            focus.append(&PredefinedMenuItem::separator(app)?)?;
+            focus.append(&lines.focus_pause)?;
+            for line in &lines.focus_running {
+                focus.append(line)?;
+            }
+            menu.append(&focus)?;
+        }
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+        menu.append(&item("quit", "Quit Traywise")?)?;
+        Ok((menu, lines))
     }
-    menu.append(&PredefinedMenuItem::separator(app)?)?;
-    menu.append(&MenuItem::with_id(app, "quit", "Quit Traywise", true, None::<&str>)?)?;
-    Ok(menu)
+
+    /// Ticks, greys out and words the lines for the current state.
+    fn update(&self, status: &Status) -> tauri::Result<()> {
+        self.mics.set_checked(status.mics_muted)?;
+        for (mode, line) in &self.awake {
+            line.set_checked(*mode == status.awake_mode)?;
+        }
+        let running = status.focus_paused.is_some();
+        for line in &self.focus_starts {
+            line.set_enabled(!running)?;
+        }
+        self.focus_pause.set_text(if status.focus_paused == Some(true) { "Resume" } else { "Pause" })?;
+        for line in self.focus_running.iter().chain([&self.focus_pause]) {
+            line.set_enabled(running)?;
+        }
+        Ok(())
+    }
 }
 
 /// Which of the menu's lines apply: after each settings save, and at startup.
@@ -185,7 +242,20 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Status)) {
 fn redraw(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(ID) else { return };
     let status = app.state::<Mutex<Status>>().lock().unwrap().clone();
-    let _ = tray.set_menu(menu(app, &status).ok());
+    let state = app.state::<Mutex<Option<Lines>>>();
+    let mut lines = state.lock().unwrap();
+    if lines.as_ref().is_none_or(|l| l.made_for != Lines::wanted(&status)) {
+        match Lines::make(app, &status) {
+            Ok((menu, made)) => {
+                let _ = tray.set_menu(Some(menu));
+                *lines = Some(made);
+            }
+            Err(e) => eprintln!("tray: couldn't make the menu: {e}"),
+        }
+    }
+    if let Some(lines) = lines.as_ref() {
+        let _ = lines.update(&status);
+    }
     let mut tooltip = String::from("Traywise");
     if status.mics_muted {
         tooltip += "\nMicrophones muted";
@@ -199,8 +269,9 @@ fn redraw(app: &AppHandle) {
 ";
         tooltip += line;
     }
-    let _ = tray.set_tooltip(Some(tooltip));
-    let _ = tray.set_icon(Some(badged(&tinted(&tray_icon(), status.accent), status.mics_muted, status.awake.is_some())));
+    let icon = badged(&tinted(&tray_icon(), status.accent), status.mics_muted, status.awake.is_some());
+    let drawn = tray.set_tooltip(Some(tooltip)).and(tray.set_icon(Some(icon)));
+    STALE.store(drawn.is_err(), Ordering::Relaxed);
 }
 
 /// The icon with its bright tile (the top left one) in `accent` (0xRRGGBB), like the website's logo: each

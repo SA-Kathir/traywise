@@ -126,7 +126,7 @@ pub fn run() {
         .setup(move |app| {
             bindings.mount_events(app);
             // The tray first: modules mark its icon (muted, keeping awake) as soon as they start.
-            shell::tray::create(app)?;
+            shell::tray::create(app.handle())?;
             // Then settings and modules, before the panel: its UI asks for settings as soon as it loads.
             let settings = settings::SettingsState::load(app.handle())?;
             let modules = module::Modules::new(app.handle());
