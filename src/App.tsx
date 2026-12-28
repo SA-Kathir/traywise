@@ -165,9 +165,9 @@ function App() {
     document.documentElement.className = lookClass ?? "";
   }, [lookClass]);
 
-  // Glass, Clear: blur only under the tiles (shell/glassShapes.ts).
-  const glassClear = settings?.look === "glass" && settings.glassClear;
-  useEffect(() => (glassClear ? trackGlassShapes() : undefined), [glassClear]);
+  // Glass: a piece of bent glass under every tile, card and bar (shell/glassShapes.ts).
+  const glass = settings?.look === "glass";
+  useEffect(() => (glass ? trackGlassShapes() : undefined), [glass]);
 
   // The very first start: the panel opens by itself, since Windows hides a new tray icon among the others.
   const firstRun = settings !== null && !settings.onboarded && settings.lastSeenVersion === null;

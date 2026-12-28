@@ -393,7 +393,6 @@ fn restart_for_blur(win: &WebviewWindow) {
     let app = win.app_handle();
     if crate::modules::power::saver_at_start()
         && win.state::<SettingsState>().get().look == Look::Glass
-        && !win.state::<SettingsState>().get().glass_clear
         && crate::modules::power::energy_saver_state() == Some(false)
         && !crate::modules::focus::running(app)
         && !crate::modules::keep_awake::running(app)
@@ -569,7 +568,7 @@ fn just_reframed(win: &WebviewWindow) -> bool {
     win.state::<PanelState>().reframed_at.lock().unwrap().is_some_and(|t| t.elapsed() < REFRAME_GUARD)
 }
 
-/// A piece of the clear variant in the page's pixels: a tile, the header or the tab bar.
+/// A piece of glass in the page's pixels: a tile, a card or a bar.
 #[derive(Clone, Copy, serde::Deserialize, specta::Type)]
 pub struct ShapeRect {
     x: f64,
@@ -578,10 +577,14 @@ pub struct ShapeRect {
     height: f64,
     radius: f64,
     opacity: f64,
+    /// Switched on.
+    lit: bool,
+    /// How much is scrolled out of sight at the left, top, right and bottom.
+    cut: [f64; 4],
 }
 
-/// The clear variant has no blur behind the panel, only under its tiles: the page says where they are
-/// (and again whenever they move), an empty list removes it all.
+/// Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
+/// (and again whenever they move), an empty list removes them.
 #[tauri::command]
 #[specta::specta]
 pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
@@ -604,9 +607,11 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
                 height: s.height as f32 * scale,
                 radius: s.radius as f32 * scale,
                 opacity: s.opacity as f32,
+                lit: s.lit,
+                cut: s.cut.map(|c| c as f32 * scale),
             })
             .collect();
-        if let Err(e) = g.set_shapes(&list) {
+        if let Err(e) = g.set_shapes(&list, scale) {
             eprintln!("glass shapes failed: {e}");
         }
     });
@@ -623,13 +628,11 @@ fn framed(settings: &Settings) -> bool {
     }
 }
 
-/// Glass look's corner radius, in logical pixels (the CSS uses the same): square.
-const GLASS_RADIUS: f32 = 0.0;
 /// Glass look: the clear margin round the panel, in logical pixels, for its shadow (`html.look-glass body`
 /// in glass.css has the same number).
 const GLASS_PAD: f64 = 16.0;
 
-/// The Glass look's blur exists while that look is on, and fills the window. It has to be made on
+/// The Glass look's glass exists while that look is on, and fills the panel. It has to be made on
 /// the thread that owns the window, hence the main thread.
 fn sync_glass(win: &WebviewWindow) {
     let w = win.clone();
@@ -637,37 +640,24 @@ fn sync_glass(win: &WebviewWindow) {
         let state = w.state::<PanelState>();
         let mut glass = state.glass.lock().unwrap();
         let settings = w.state::<SettingsState>().get();
-        // The blur is made once and then only shown or hidden (see `Glass::set_visible`): hidden for the
-        // other looks, and for the clear variant, where the tiles float straight over the desktop.
-        if settings.look != Look::Glass || settings.glass_clear {
+        if settings.look != Look::Glass {
             if let Some(g) = glass.as_mut() {
-                let _ = g.set_visible(false);
-                if settings.look != Look::Glass {
-                    let _ = g.set_shapes(&[]);
-                }
+                let _ = g.hide(); // kept, for when Glass is picked again
             }
-            // Made at start-up even when clear, so switching to the blur later has one to show.
-            if glass.is_some() || settings.look != Look::Glass {
-                return;
-            }
+            return;
         }
         let (Ok(hwnd), Ok(size), Ok(scale)) = (w.hwnd(), w.inner_size(), w.scale_factor()) else { return };
-        let rect = glass::inset(size.width as f32, size.height as f32, GLASS_PAD as f32 * scale as f32, GLASS_RADIUS * scale as f32);
-        match glass.as_mut() {
-            Some(g) => {
-                let _ = g.set_rect(rect);
-                let _ = g.set_visible(!settings.glass_clear);
-                if !settings.glass_clear {
-                    let _ = g.set_shapes(&[]);
-                }
+        if glass.is_none() {
+            match Glass::attach(hwnd) {
+                Ok(g) => *glass = Some(g),
+                Err(e) => eprintln!("glass failed: {e}"),
             }
-            None => match Glass::attach(hwnd, rect) {
-                Ok(g) => {
-                    let _ = g.set_visible(!settings.glass_clear);
-                    *glass = Some(g);
-                }
-                Err(e) => eprintln!("glass blur failed: {e}"),
-            },
+        }
+        let (width, height) = (size.width as f32, size.height as f32);
+        if let Some(g) = glass.as_mut()
+            && let Err(e) = g.set_panel((width, height), glass::inset(width, height, (GLASS_PAD * scale) as f32), scale as f32, settings.glass_clear)
+        {
+            eprintln!("glass panel failed: {e}");
         }
     });
 }

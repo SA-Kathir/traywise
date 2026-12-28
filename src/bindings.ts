@@ -26,8 +26,8 @@ export const commands = {
 	 */
 	hidePanel: () => __TAURI_INVOKE<boolean>("hide_panel"),
 	/**
-	 *  The clear variant has no blur behind the panel, only under its tiles: the page says where they are
-	 *  (and again whenever they move), an empty list removes it all.
+	 *  Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
+	 *  (and again whenever they move), an empty list removes them.
 	 */
 	glassShapes: (shapes: ShapeRect[]) => __TAURI_INVOKE<void>("glass_shapes", { shapes }),
 	/**  Whether the open/close shortcut works. False when another app had it already when Traywise started. */
@@ -600,7 +600,7 @@ export type SettingsPage =
 /**  Power & battery › Energy saver, which apps can read but not switch. */
 "energySaver";
 
-/**  A piece of the clear variant in the page's pixels: a tile, the header or the tab bar. */
+/**  A piece of glass in the page's pixels: a tile, a card or a bar. */
 export type ShapeRect = {
 	x: number | null,
 	y: number | null,
@@ -608,6 +608,10 @@ export type ShapeRect = {
 	height: number | null,
 	radius: number | null,
 	opacity: number | null,
+	/**  Switched on. */
+	lit: boolean,
+	/**  How much is scrolled out of sight at the left, top, right and bottom. */
+	cut: [(number | null), (number | null), (number | null), (number | null)],
 };
 
 export type ShortcutStatus = {
