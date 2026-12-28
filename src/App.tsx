@@ -1,5 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { Suspense, useEffect, useState } from "react";
+import { startTransition, Suspense, useEffect, useState } from "react";
 import { commands, events, type ModuleId, type Settings } from "./bindings";
 import { categories, modules, type Category, type Size } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
@@ -282,7 +282,7 @@ function App() {
               className={view === t ? "on" : ""}
               aria-label={t === "home" ? "Home" : categories[t].name}
               title={t === "home" ? "Home" : categories[t].name}
-              onClick={() => setView(t)}
+              onClick={() => startTransition(() => setView(t))}
             >
               {t === "home" ? HOME : categories[t].icon}
             </button>
@@ -322,6 +322,9 @@ function App() {
       <div className="scroll">
       <UpdateNotice />
       {view === "home" && <WhatsNew version={version} />}
+      {/* Around the whole page, with startTransition: the old page stays until the new one is loaded. A fallback
+          inside each card would show it empty for 300 ms, React's least time between two loading steps. */}
+      <Suspense fallback={<Pending />}>
       {view === "settings" ? (
         <SettingsPage settings={settings} onChange={setSettings} />
       ) : view === "modules" ? (
@@ -348,7 +351,7 @@ function App() {
             ) : (
               <Board
                 tiles={pages[i]}
-                open={(id) => setView(modules[id].category)}
+                open={(id) => startTransition(() => setView(modules[id].category))}
                 editing={editing}
                 auto={auto}
                 onChange={(board) => setBoard(board, i)}
@@ -364,6 +367,7 @@ function App() {
           }
         />
       )}
+      </Suspense>
       {editHome && overview && (
         <PagesOverview
           pages={pages}
@@ -420,9 +424,7 @@ function CategoryPage({ ids }: { ids: ModuleId[] }) {
       <section key={id}>
         <h2>{name}</h2>
         <Guard fallback={<p className="error">{name} couldn't be shown. Restarting Traywise may help.</p>}>
-          <Suspense fallback={<Pending />}>
-            <Panel />
-          </Suspense>
+          <Panel />
         </Guard>
       </section>
     );
