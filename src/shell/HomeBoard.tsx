@@ -248,9 +248,10 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
 
   function pointerDown(e: PointerEvent<HTMLDivElement>, t: Placed) {
     if (e.button !== 0) return;
+    swallowClick.current = false; // a release off the tile left it set
     if (!editing) {
       // Long-press to edit, but not on a slider: holding one is how it's dragged.
-      if ((e.target as Element).closest("input")) return;
+      if ((e.target as Element).closest("input, [role=slider], .dial-step")) return;
       press.current = {
         x: e.clientX,
         y: e.clientY,

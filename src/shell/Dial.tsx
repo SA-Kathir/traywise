@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { useSend } from "./Slider";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useAsked, useSend } from "./Slider";
 import { Num } from "./Tile";
 
 // The volume and brightness dials: a 270° arc open at the bottom. 1×1 is a ring (hover: it slides
@@ -123,7 +123,7 @@ export function DialTile({
   size,
   noun,
   icon,
-  level,
+  level: reported,
   off,
   detail,
   onChange,
@@ -145,7 +145,9 @@ export function DialTile({
   const big = size === "2x2";
   // While dragging, the arc follows the pointer, not the slightly older value Windows echoes back.
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(onChange);
+  const out = useSend(onChange);
+  const [level, ask] = useAsked(reported);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const shown = off ? 0 : (dragged ?? level);
   const root = useRef<HTMLDivElement>(null);
   useWheel(root, level, send);
@@ -232,10 +234,12 @@ const FADER_DOTS = 13;
 
 function Fader({ item, main }: { item: FaderItem; main: boolean }) {
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(item.onChange);
+  const out = useSend(item.onChange);
+  const [level, ask] = useAsked(item.level);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const root = useRef<HTMLDivElement>(null);
-  useWheel(root, item.level, send);
-  const shown = item.off ? 0 : (dragged ?? item.level);
+  useWheel(root, level, send);
+  const shown = item.off ? 0 : (dragged ?? level);
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const v = clamp(((r.bottom - e.clientY) / r.height) * 100);
@@ -255,7 +259,7 @@ function Fader({ item, main }: { item: FaderItem; main: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={shown}
-        {...keyboard(dragged ?? item.level, setDragged, send)}
+        {...keyboard(dragged ?? level, setDragged, send)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           pick(e);
