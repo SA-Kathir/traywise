@@ -393,7 +393,7 @@ fn restart_for_blur(win: &WebviewWindow) {
         && !crate::modules::focus::running(app)
         && !crate::modules::keep_awake::running(app)
     {
-        app.restart();
+        app.request_restart(); // (`restart` here would start the new copy while this one still counts as running)
     }
 }
 

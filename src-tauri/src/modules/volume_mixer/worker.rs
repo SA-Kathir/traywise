@@ -17,7 +17,7 @@ use windows::Win32::Media::Audio::{
     AUDIO_VOLUME_NOTIFICATION_DATA, AudioSessionDisconnectReason, AudioSessionState, AudioSessionStateExpired,
     DEVICE_STATE, DEVICE_STATE_ACTIVE, EDataFlow, ERole, IAudioSessionControl, IAudioSessionControl2, IAudioSessionEvents,
     IAudioSessionEvents_Impl, IAudioSessionManager2, IAudioSessionNotification, IAudioSessionNotification_Impl,
-    IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl, ISimpleAudioVolume, eMultimedia, eRender,
+    IMMDevice, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl, ISimpleAudioVolume, eMultimedia, eRender,
 };
 use windows::Win32::System::Com::CLSCTX_ALL;
 use windows::core::{BOOL, GUID, Interface, PCWSTR, Ref, Result, implement};
@@ -159,20 +159,26 @@ impl Device {
                 // Filled in place, so an error part-way still unregisters what was registered.
                 let list = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
                 for i in 0..list.GetCount()? {
-                    let output = list.Item(i)?;
-                    let manager: IAudioSessionManager2 = output.Activate(CLSCTX_ALL, None)?;
-                    let session_created: IAudioSessionNotification = Notify(tx.clone()).into();
-                    manager.RegisterSessionNotification(&session_created)?;
-                    this.managers.push((manager, session_created));
-                    let id = audio::device_id(&output)?;
-                    let name = audio::friendly_name(&output).unwrap_or_else(|_| "Unknown device".into());
-                    this.outputs.push(AudioDevice { is_default: id == default, id, name });
+                    // One that won't open (just unplugged, say) mustn't cost the others.
+                    report(this.add_output(&list.Item(i)?, &default));
                 }
                 this.outputs.sort_by(|a, b| a.name.cmp(&b.name));
                 Ok(this)
             }
         };
         open().map_err(|e| eprintln!("volume-mixer: no output device ({e})")).ok()
+    }
+
+    /// Listens to one output's apps, and lists it.
+    fn add_output(&mut self, output: &IMMDevice, default: &str) -> Result<()> {
+        let id = audio::device_id(output)?;
+        let manager: IAudioSessionManager2 = unsafe { output.Activate(CLSCTX_ALL, None)? };
+        let session_created: IAudioSessionNotification = Notify(self.tx.clone()).into();
+        unsafe { manager.RegisterSessionNotification(&session_created)? };
+        self.managers.push((manager, session_created));
+        let name = audio::friendly_name(output).unwrap_or_else(|_| "Unknown device".into());
+        self.outputs.push(AudioDevice { is_default: id == default, id, name });
+        Ok(())
     }
 
     fn snapshot(&mut self, names: &mut HashMap<u32, AppInfo>, router: Option<&Router>) -> Result<MixerState> {
@@ -271,14 +277,14 @@ impl Device {
         let volume = f32::from(percent) / 100.0;
         match target {
             Target::Master => unsafe { self.endpoint.SetMasterVolumeLevelScalar(volume, ptr::null()) },
-            Target::App(pid) => self.app_sessions(pid).try_for_each(|v| unsafe { v.SetMasterVolume(volume, ptr::null()) }),
+            Target::App(pid) => self.app_sessions(pid).map(|v| unsafe { v.SetMasterVolume(volume, ptr::null()) }).fold(Ok(()), Result::and),
         }
     }
 
     fn set_mute(&mut self, target: Target, muted: bool) -> Result<()> {
         match target {
             Target::Master => unsafe { self.endpoint.SetMute(muted, ptr::null()) },
-            Target::App(pid) => self.app_sessions(pid).try_for_each(|v| unsafe { v.SetMute(muted, ptr::null()) }),
+            Target::App(pid) => self.app_sessions(pid).map(|v| unsafe { v.SetMute(muted, ptr::null()) }).fold(Ok(()), Result::and),
         }
     }
 
