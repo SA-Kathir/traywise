@@ -21,7 +21,7 @@ Decisions with the owner:
 | Words | **OCR-A** (public domain, bundled, one weight, no faux bold), a size smaller than the Segoe ramp because it's wide. |
 | Modes | **Dark and light**, following Windows' app mode. |
 | Glass | **Every tile and card is frosted** (level-2 glass), the owner's pick after seeing it in the app. |
-| Background | **Plain** (default), **Dots** or **Transparent** (Settings › Background). It's never read from the desktop, with one exception: Transparent (and the Glass look) samples an 8 × 8 brightness once as the panel opens, then deletes it. |
+| Background | **Plain** (default), **Dots** or **Transparent** (Settings › Background). It's never read from the desktop, with one exception: the Glass look samples an 8 × 8 brightness once as the panel opens, then deletes it. |
 | On tiles | **Inverted plate** (white in dark, black in light) with a 6 px accent "live" dot. Red stays rare. |
 | Danger | **Orange-red, separate from the accent**, so an error never looks like "on". |
 | Board pages (0.3) | As built: **plain dots** at the panel bottom, a **page bar** in edit mode, and tiles move by **dropping them on a page's dot**. (The owner kept their own picks over the Figma pill and Move to bar.) |
@@ -96,7 +96,7 @@ Accent rows show the Red preset.
 | `--tw-effect-shadow` | #000000/40 | #000000/14 | Shadow colour |
 | `--tw-effect-scrim` | #000000/40 | #000000/20 | Behind the Add tiles tray |
 
-**Transparent background** (`.look-dot.clear`): the glass alpha follows the brightness behind the panel, `0.92 − brightness × 0.24` (brightness 0–1 from the 8 × 8 sample), for both `glass-float` and `glass-float-hover`. The header and tab bar get their own frosted cards.
+**Transparent background** (`.look-dot.clear`): the cards are solid (`glass-float` and `glass-float-hover` at full alpha). The header and tab bar get their own frosted cards.
 
 ### Dimension
 
@@ -315,7 +315,7 @@ Figma: v0.4 › Glass look. Styles in `src/shell/glass.css` and `glass-widgets.c
 - **Style** (Settings › Appearance): **Soft** (default) has no drop shadow under tiles and no accent rim; a lit tile is tinted 15 % → 8 % with the accent, and its text and icons take it. **Vivid** has a deep drop shadow under every tile and lit tiles with a 2 px accent rim hottest at the two corners, a blue lip and a light tint (hover lights the corners the same way). `.glass-vivid` in `glass.css`.
 - **Clear background** (Settings › Appearance): no blur, tint, outline or panel shadow. The tiles get a darker sheet, the name of the app and the header buttons share one big pill, the tab bar is a pill, and settings cards are nearly solid so text behind them can't show through.
 - **Accent:** its own choice in Settings (blue by default; green, amber, violet, red). `--tw-glass-accent` is the soft colour for text and rims, `--tw-glass-blue` the deeper one for lit glass. Focus's break phase takes a second colour.
-- **Bright desktops:** the one 8 × 8 brightness sample (also used by transparent Dot) darkens the Clear tiles and the tile text's shadow over bright wallpapers. See the privacy note in CLAUDE.md.
+- **Bright desktops:** the one 8 × 8 brightness sample darkens the Clear tiles and the tile text's shadow over bright wallpapers. See the privacy note in CLAUDE.md.
 - **Energy saver:** Windows draws no blur while it's on, so the page switches to a solid frosted grey. Windows decides this when the app starts: Traywise restarts itself when it's switched off again (when the panel closes, and not while a Focus cycle or Keep awake is running).
 
 ## Open questions

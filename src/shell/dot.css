@@ -985,8 +985,7 @@
 .look-dot.clear {
   --tw-page-bg: none;
   background: none;
-  /* Experiment: fully solid cards over the desktop (was 92% over black down to 68% over white,
-     from --backdrop sampled as the panel opens). */
+  /* Fully solid cards over the desktop. */
   --tw-glass-alpha: 1;
   --tw-glass-float: rgb(28 28 30 / var(--tw-glass-alpha));
   --tw-glass-float-hover: rgb(48 48 50 / var(--tw-glass-alpha));

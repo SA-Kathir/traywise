@@ -243,7 +243,9 @@ fn show(win: &WebviewWindow) {
     sync_glass(win);
     // Before showing it, so the sample is of what's behind the panel, not the panel.
     let settings = win.state::<SettingsState>().get();
-    let backdrop = if framed(&settings) { None } else { win.hwnd().ok().and_then(backdrop_brightness) };
+    // Only Glass's Clear variant uses the number (glass.css).
+    let sampled = settings.look == Look::Glass && settings.glass_clear;
+    let backdrop = if sampled { win.hwnd().ok().and_then(backdrop_brightness) } else { None };
     if hover {
         // Shown without taking the keyboard, so typing elsewhere carries on; a click gives it focus.
         // (SW_SHOWNOACTIVATE also un-minimises.)
@@ -299,7 +301,7 @@ pub struct PanelShown {
 
 /// How bright the screen is where the panel will appear: Windows shrinks that area to an 8 × 8
 /// sample, which is averaged to one number and then deleted. Nothing is kept or sent anywhere.
-/// (The owner allowed this for transparent looks only; see CLAUDE.md.)
+/// (The owner allowed this for see-through looks only, and it's only done for the one that uses it; see CLAUDE.md.)
 fn backdrop_brightness(hwnd: HWND) -> Option<u8> {
     let mut r = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
