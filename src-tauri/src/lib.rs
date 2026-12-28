@@ -20,6 +20,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             shell::panel::hide_panel,
             shell::panel::glass_shapes,
             shell::panel::panel_shortcut_works,
+            shell::panel::open_panel,
             settings::get_settings,
             settings::set_settings,
             settings::get_autostart,

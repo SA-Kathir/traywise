@@ -199,6 +199,13 @@ pub fn panel_shortcut_works(state: State<PanelState>) -> bool {
     state.shortcut.lock().unwrap().is_some()
 }
 
+/// The UI asks for this on the very first start, once setup is drawn.
+#[tauri::command]
+#[specta::specta]
+pub fn open_panel(app: AppHandle) {
+    open(&app);
+}
+
 /// Opens the panel if it isn't already open. Used when Traywise is launched a second time.
 pub fn open(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(LABEL)

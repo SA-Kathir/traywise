@@ -166,6 +166,12 @@ function App() {
   const glassClear = settings?.look === "glass" && settings.glassClear;
   useEffect(() => (glassClear ? trackGlassShapes() : undefined), [glassClear]);
 
+  // The very first start: the panel opens by itself, since Windows hides a new tray icon among the others.
+  const firstRun = settings !== null && !settings.onboarded && settings.lastSeenVersion === null;
+  useEffect(() => {
+    if (firstRun) commands.openPanel();
+  }, [firstRun]);
+
   const { save, error } = useSave({ onChange: setSettings });
 
   // A fresh install (setup not done yet) has nothing new to read about: note the version silently.

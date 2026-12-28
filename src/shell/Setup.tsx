@@ -10,6 +10,9 @@ const LOOKS: { id: Look; label: string; detail: string }[] = [
   { id: "glass", label: "Glass", detail: "Frosted glass over a blurred desktop. Always dark, in Windows' light mode too." },
 ];
 
+// Segoe Fluent Icons glyph.
+const BACK = String.fromCodePoint(0xe72b);
+
 /** First run: pick a look (it applies at once, so the panel itself is the preview), then modules. */
 export function Setup(props: { settings: Settings; onChange: (next: Settings) => void }) {
   const { settings } = props;
@@ -21,7 +24,10 @@ export function Setup(props: { settings: Settings; onChange: (next: Settings) =>
       <>
         {/* Done sits up top: the list is taller than the panel. */}
         <header className="row">
-          <h1 className="grow">Pick your modules</h1>
+          <button className="icon-button" aria-label="Back" title="Back" onClick={() => setStep("look")}>
+            {BACK}
+          </button>
+          <h1 className="grow">Pick modules</h1>
           <button className="primary" onClick={() => save({ ...settings, onboarded: true })}>
             Done
           </button>
