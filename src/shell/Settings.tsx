@@ -51,6 +51,7 @@ export function useSave({ onChange }: Pick<Props, "onChange">) {
       setError(r.error);
     } else {
       setError(null);
+      window.dispatchEvent(new Event("tw-saved")); // (the Glass look listens: shell/glassShapes.ts)
     }
   }
   return { save, error, setError };

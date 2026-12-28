@@ -16,6 +16,9 @@ function visibility(el: Element | null): number {
   return v;
 }
 
+/** What Rust was told last: nothing is sent while nothing moved. */
+let sent = "";
+
 function report() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -33,6 +36,9 @@ function report() {
     const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
     shapes.push({ x: left, y: top, width: right - left, height: bottom - top, radius, opacity });
   }
+  const now = JSON.stringify(shapes);
+  if (now === sent) return;
+  sent = now;
   void commands.glassShapes(shapes);
 }
 
@@ -51,7 +57,13 @@ export function trackGlassShapes(): () => void {
   watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "data-island"] });
   window.addEventListener("resize", update);
   // The panel opened: the window may have a new size or place.
-  window.addEventListener("tw-opened", update);
+  // Sent again even if nothing moved, as after a setting is saved: the blur may not have existed the last time.
+  const opened = () => {
+    sent = "";
+    update();
+  };
+  window.addEventListener("tw-opened", opened);
+  window.addEventListener("tw-saved", opened);
   document.addEventListener("scroll", update, { capture: true, passive: true });
   document.addEventListener("animationstart", update, true);
   document.addEventListener("transitionstart", update, true);
@@ -60,10 +72,12 @@ export function trackGlassShapes(): () => void {
     cancelAnimationFrame(queued);
     watch.disconnect();
     window.removeEventListener("resize", update);
-    window.removeEventListener("tw-opened", update);
+    window.removeEventListener("tw-opened", opened);
+    window.removeEventListener("tw-saved", opened);
     document.removeEventListener("scroll", update, true);
     document.removeEventListener("animationstart", update, true);
     document.removeEventListener("transitionstart", update, true);
+    sent = "";
     void commands.glassShapes([]);
   };
 }
