@@ -4,6 +4,7 @@ import { RING, Ring } from "../../shell/Ring";
 import { Num, Tile } from "../../shell/Tile";
 import { SwitchRow } from "../../shell/Settings";
 import { useSettings } from "../../shell/SettingsContext";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import { useNow } from "../../shell/useNow";
 import type { TileProps } from "..";
@@ -22,6 +23,8 @@ const MODES: { mode: Mode; label: string }[] = [
 /** Timer lengths the − and + buttons step through, in minutes. */
 const STEPS = [1, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720];
 
+const setMode = (mode: Mode) => report("Keep awake", commands.keepAwakeSetMode(mode));
+
 const useKeepAwake = () => useLive(commands.keepAwakeState, events.keepAwakeChanged);
 
 /** Home tile: a click keeps the PC awake until turned off, or lets it sleep again. 2×2, as in the
@@ -31,7 +34,7 @@ export function Tiles({ size, open }: TileProps) {
   const now = useNow(state?.endsAt != null);
   if (!state) return null;
   const left = state.endsAt === null ? null : Math.max(0, state.endsAt - now);
-  const toggle = () => commands.keepAwakeSetMode(state.mode === "off" ? "on" : "off");
+  const toggle = () => setMode(state.mode === "off" ? "on" : "off");
   if (size !== "2x2") {
     const detail =
       left !== null && !state.batteryLow
@@ -85,7 +88,7 @@ export function Tiles({ size, open }: TileProps) {
           <button
             key={label}
             className={JSON.stringify(state.mode) === JSON.stringify(mode) ? "on" : ""}
-            onClick={() => commands.keepAwakeSetMode(mode)}
+            onClick={() => setMode(mode)}
           >
             {label}
           </button>
@@ -142,14 +145,14 @@ function Controls({ state }: { state: KeepAwakeState }) {
     const next =
       direction === 1 ? (STEPS.find((s) => s > from) ?? STEPS[STEPS.length - 1]) : ([...STEPS].reverse().find((s) => s < from) ?? STEPS[0]);
     setMinutes(next);
-    if (left !== null) commands.keepAwakeSetMode({ minutes: next });
+    if (left !== null) setMode({ minutes: next });
   }
 
   return (
     <>
       <div className="segmented">
         {MODES.map(({ mode, label }) => (
-          <button key={label} className={state.mode === mode ? "on" : ""} onClick={() => commands.keepAwakeSetMode(mode)}>
+          <button key={label} className={state.mode === mode ? "on" : ""} onClick={() => setMode(mode)}>
             {label}
           </button>
         ))}
@@ -160,7 +163,7 @@ function Controls({ state }: { state: KeepAwakeState }) {
         </button>
         <button
           className={left !== null ? "on" : "start"}
-          onClick={() => commands.keepAwakeSetMode(left === null ? { minutes } : "off")}
+          onClick={() => setMode(left === null ? { minutes } : "off")}
           title={left === null ? "Start the timer" : "Stop the timer"}
         >
           {left === null ? `Timer: ${duration(minutes)}` : <Num text={`${clock(left)} left`} />}

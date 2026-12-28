@@ -60,10 +60,10 @@ function App() {
 
   const [version, setVersion] = useState("");
   // Why a tile's switch didn't work (shell/report.ts), until it times out or the panel opens again.
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ text: string } | null>(null);
 
   useEffect(() => {
-    const show = (e: Event) => setFailed((e as CustomEvent<string>).detail);
+    const show = (e: Event) => setFailed({ text: (e as CustomEvent<string>).detail }); // (a new object, so the same line again gets its full time)
     window.addEventListener(FAILED, show);
     return () => window.removeEventListener(FAILED, show);
   }, []);
@@ -420,7 +420,7 @@ function App() {
       {view === "home" && error && <p className="error">{error}</p>}
       {failed && (
         <p className="error" role="alert">
-          {failed}
+          {failed.text}
         </p>
       )}
     </main>

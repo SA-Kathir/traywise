@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { commands, events, type FocusAction, type FocusMode, type FocusPreset } from "../../bindings";
 import { Num, Tile } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import { useNow } from "../../shell/useNow";
 import { useSettings } from "../../shell/SettingsContext";
@@ -48,12 +49,12 @@ export default function Tiles({ kind, size, open }: TileProps) {
     return <Tile size={size} icon={kind === "dnd" ? BELL_OFF : TARGET} label={kind === "dnd" ? "Do not disturb" : "Focus"} detail={size === "1x1" ? "N/A" : "Not available"} />;
 
   if (kind === "dnd") {
-    const set = (mode: FocusMode) => commands.focusSet(mode);
+    const set = (mode: FocusMode) => report("Do not disturb", commands.focusSet(mode));
     return <Tile size={size} icon={BELL_OFF} label="Do not disturb" detail={state.on ? "On" : "Off"} on={state.on} onToggle={() => set(state.on ? "off" : "on")} />;
   }
 
-  const start = (p: FocusPreset) => commands.focusStart(p.focus, p.rest);
-  const control = (action: FocusAction) => commands.focusControl(action);
+  const start = (p: FocusPreset) => report("Focus", commands.focusStart(p.focus, p.rest));
+  const control = (action: FocusAction) => report("Focus", commands.focusControl(action));
   const preset = settings.focusPresets[0] ?? FALLBACK;
   // A tap on the tile starts the first preset, or pauses or resumes.
   const toggle = () => (timed ? control(running ? "pause" : "resume") : start(preset));

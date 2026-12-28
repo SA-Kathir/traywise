@@ -3,6 +3,7 @@ import { commands, events, type Display, type Project } from "../../bindings";
 import { DialTile, FaderTile } from "../../shell/Dial";
 import { Slider } from "../../shell/Slider";
 import { Num, Tile, TileCard } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -166,7 +167,7 @@ function RefreshTile({ displays, size, open }: { displays: Display[]; size: Tile
       icon={REFRESH}
       label="Refresh rate"
       detail={`${now} Hz`}
-      onToggle={rates.length > 1 ? () => commands.displaysSetRefresh(screen.id, next) : undefined}
+      onToggle={rates.length > 1 ? () => report("Refresh rate", commands.displaysSetRefresh(screen.id, next)) : undefined}
       onOpen={open}
     />
   );
@@ -231,7 +232,7 @@ function Choices({ project, tile }: { project: Project | null; tile?: boolean })
           className={project === p.project ? "on" : ""}
           title={p.label}
           disabled={!project}
-          onClick={() => commands.displaysSetProject(p.project)}
+          onClick={() => report("Project", commands.displaysSetProject(p.project))}
         >
           <span className="icon" aria-hidden>
             {p.icon}
@@ -287,9 +288,9 @@ export default function Panel() {
           {d.refresh && d.refresh.rates.length > 1 && (
             <div className="refresh-row">
               <span>Refresh rate</span>
-              <div className="segmented" role="group" aria-label={`${d.name} refresh rate`}>
+              <div className={d.refresh.rates.length > 4 ? "segmented project-grid rates" : "segmented"} role="group" aria-label={`${d.name} refresh rate`}>
                 {d.refresh.rates.map((hz) => (
-                  <button key={hz} className={hz === d.refresh!.now ? "on" : ""} onClick={() => commands.displaysSetRefresh(d.id, hz)}>
+                  <button key={hz} className={hz === d.refresh!.now ? "on" : ""} onClick={() => report("Refresh rate", commands.displaysSetRefresh(d.id, hz))}>
                     <Num text={`${hz} Hz`} />
                   </button>
                 ))}
