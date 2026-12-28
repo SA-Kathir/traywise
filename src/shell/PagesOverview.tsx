@@ -74,7 +74,8 @@ export function PagesOverview({
     setOrder(null);
   }
 
-  function keyDown(e: KeyboardEvent, i: number) {
+  function keyDown(e: KeyboardEvent<HTMLElement>, i: number) {
+    if (e.target !== e.currentTarget) return; // the × has its own keys
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     const at = shown.indexOf(i);
     if (by && !e.ctrlKey && shown[at + by] !== undefined) {
@@ -82,6 +83,7 @@ export function PagesOverview({
       const next = [...shown];
       [next[at], next[at + by]] = [next[at + by], next[at]];
       reorder(next);
+      (e.currentTarget.parentElement!.children[at + by] as HTMLElement).focus(); // stay on the page that moved
     } else if (e.key === "Delete") {
       e.preventDefault();
       if (pages.length > 1) remove(i);

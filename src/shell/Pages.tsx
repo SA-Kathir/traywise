@@ -20,6 +20,15 @@ export function Pages({
 }) {
   const row = useRef<HTMLDivElement>(null);
   const lastCount = useRef<number | undefined>(undefined);
+  // The panel just opened: its first page is there at once, not slid to.
+  const opened = useRef(false);
+  useEffect(() => {
+    const open = () => {
+      opened.current = true;
+    };
+    window.addEventListener("tw-opened", open);
+    return () => window.removeEventListener("tw-opened", open);
+  }, []);
 
   /** The page the row is scrolled to (or nearest to). */
   const shown = () => Math.round(row.current!.scrollLeft / row.current!.clientWidth);
@@ -33,7 +42,8 @@ export function Pages({
   // dot slides to it.
   useLayoutEffect(() => {
     const el = row.current!;
-    const slide = lastCount.current === count && !reducedMotion();
+    const slide = lastCount.current === count && !opened.current && !reducedMotion();
+    opened.current = false;
     lastCount.current = count;
     if (shown() !== page) el.scrollTo({ left: page * el.clientWidth, behavior: slide ? "smooth" : "instant" });
   }, [page, count]);
@@ -42,7 +52,8 @@ export function Pages({
     const onKey = (e: KeyboardEvent) => {
       const arrow = e.ctrlKey && { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       const by = arrow || { PageUp: -1, PageDown: 1 }[e.key];
-      if (!by || (e.target as Element).closest("input, textarea")) return;
+      // (Nor behind an open tray, like the one for changing a tile.)
+      if (!by || (e.target as Element).closest("input, textarea") || document.querySelector(".tray")) return;
       e.preventDefault();
       go(shown() + by);
     };

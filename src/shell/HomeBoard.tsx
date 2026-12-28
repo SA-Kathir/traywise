@@ -26,6 +26,8 @@ const SCROLL_ZONE_PX = 48;
 const APPEAR_MS = 260;
 const REMOVE_MS = 160;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** How far an arrow key looks for a place where the tile lands somewhere else: past the tallest tile. */
+const STEP_CELLS = 3;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const cells = (size: Size) => size.split("x").map(Number) as [w: number, h: number];
@@ -241,6 +243,21 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
     return () => cancelAnimationFrame(frame);
   }, [drag?.moved]);
 
+  // Esc while dragging puts the tile back (App.tsx's Esc comes after and leaves handled ones alone).
+  useEffect(() => {
+    if (!drag) return;
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      cancelDrag();
+    };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [!drag]);
+  useEffect(() => {
+    if (!editing && dragging.current) cancelDrag(); // the panel closed or opened again mid-drag
+  }, [editing]);
+
   function cancelPress() {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -355,7 +372,13 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
       e.preventDefault();
       const [dx, dy] = step;
       // With auto-arrange, left and right step through the order; "one cell left" may not change it.
-      onChange(auto ? (dx !== 0 ? shift(tiles, t.id, dx as -1 | 1) : move(tiles, t.id, t.x, t.y + dy, true)) : compact(move(tiles, t.id, t.x + dx, t.y + dy, false)));
+      const by = (n: number) =>
+        auto ? (dx !== 0 ? shift(tiles, t.id, dx as -1 | 1) : move(tiles, t.id, t.x, t.y + dy * n, true)) : compact(move(tiles, t.id, t.x + dx * n, t.y + dy * n, false));
+      // One cell may not be enough to get past a tall neighbour: as many as it takes, but no more.
+      const moved = (next: Placed[]) => next.some((o) => o.id === t.id && (o.x !== t.x || o.y !== t.y));
+      let next = by(1);
+      for (let n = 2; n <= STEP_CELLS && !moved(next); n++) next = by(n);
+      onChange(next);
       // The tile's element stays the same (keyed by id), so it keeps the focus.
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
