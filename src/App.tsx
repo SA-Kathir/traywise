@@ -183,7 +183,7 @@ function App() {
   const glassClear = settings?.look === "glass" && settings.glassClear;
   useEffect(() => (glassClear ? trackGlassShapes() : undefined), [glassClear]);
 
-  const { save, error } = useSave({ settings: settings!, onChange: setSettings });
+  const { save, error } = useSave({ onChange: setSettings });
 
   // A fresh install (setup not done yet) has nothing new to read about: note the version silently.
   // (A 0.3.0 file has no version yet but is onboarded, so its first update still shows the note.)

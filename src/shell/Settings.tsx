@@ -40,14 +40,14 @@ const INFO = String.fromCodePoint(0xe946);
 
 type Props = { settings: Settings; onChange: (next: Settings) => void };
 
-/** Saves settings: shows the change at once, and undoes it if Rust couldn't save it. */
-export function useSave({ settings, onChange }: Props) {
+/** Saves settings: shows the change at once, and goes back to what is saved if Rust couldn't save it. */
+export function useSave({ onChange }: Pick<Props, "onChange">) {
   const [error, setError] = useState<string | null>(null);
   async function save(next: Settings) {
     onChange(next);
     const r = await commands.setSettings(next);
     if (r.status === "error") {
-      onChange(settings);
+      onChange(await commands.getSettings()); // not this render's: another change may have been saved since
       setError(r.error);
     } else {
       setError(null);
