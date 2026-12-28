@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { commands, events, type MediaAction, type MediaSession } from "../../bindings";
 import { Num, Tile } from "../../shell/Tile";
 import { useLive } from "../../shell/useLive";
@@ -179,7 +179,17 @@ function Progress({ s, times }: { s: MediaSession; times?: boolean }) {
   const at = usePosition(s);
   // While dragging, and after letting go until the app reports its new position, show where it was dropped.
   const [dragged, setDragged] = useState<number | null>(null);
-  useEffect(() => setDragged(null), [s.updatedAt]);
+  const held = useRef(false);
+  useEffect(() => {
+    if (!held.current) setDragged(null);
+  }, [s.updatedAt]);
+  const drop = () => {
+    held.current = false;
+    if (dragged === null) return;
+    control(s, { seek: dragged });
+    // An app that ignores it never reports a new position.
+    setTimeout(() => held.current || setDragged(null), 2000);
+  };
   if (s.durationMs <= 0) return null;
   const shown = dragged ?? at;
   return (
@@ -194,7 +204,9 @@ function Progress({ s, times }: { s: MediaSession; times?: boolean }) {
         style={{ "--fill": `${(shown / s.durationMs) * 100}%` } as CSSProperties}
         aria-label="Position"
         onChange={(e) => setDragged(Number(e.target.value))}
-        onPointerUp={() => dragged !== null && control(s, { seek: dragged })}
+        onPointerDown={() => (held.current = true)}
+        onPointerUp={drop}
+        onPointerCancel={() => ((held.current = false), setDragged(null))}
         onKeyUp={() => dragged !== null && control(s, { seek: dragged })}
       />
       {times && (
