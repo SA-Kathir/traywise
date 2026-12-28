@@ -125,7 +125,7 @@ export function Tiles({ kind, size, open }: TileProps) {
               </span>
               <Num text={String(app.muted ? 0 : app.volume)} />
             </div>
-            <VolumeSlider name={app.name} value={app.volume} onChange={setVolume({ app: app.pid }, app.muted)} bare />
+            <VolumeSlider name={app.name} value={app.muted ? 0 : app.volume} real={app.volume} onChange={setVolume({ app: app.pid }, app.muted)} bare />
           </div>
         ))}
       </div>
