@@ -88,7 +88,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
             if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, .. } = event {
                 match button {
-                    MouseButton::Left => panel::toggle(tray.app_handle()),
+                    MouseButton::Left => panel::toggle(tray.app_handle(), true),
                     MouseButton::Middle => toggle_mics(tray.app_handle()),
                     MouseButton::Right => {} // the menu
                 }

@@ -30,7 +30,8 @@ use crate::settings::{EdgeSide, Look, Settings, SettingsState};
 
 const LABEL: &str = "panel";
 /// A tray click right after the panel lost focus is the same click that closed it, so ignore it.
-const REOPEN_GUARD: Duration = Duration::from_millis(250);
+/// Counted from when the close began. (The shortcut takes no focus, so it needs no guard.)
+const REOPEN_GUARD: Duration = Duration::from_millis(400);
 /// How long after a frame change the focus loss Windows reports is ignored.
 const REFRAME_GUARD: Duration = Duration::from_millis(400);
 /// Panel size in logical pixels. The height is fixed, so nothing moves when switching pages; what
@@ -40,7 +41,7 @@ const HEIGHT: f64 = 648.0;
 
 #[derive(Default)]
 pub struct PanelState {
-    /// When the panel was last hidden, for the reopen guard.
+    /// When the panel last began to close, for the reopen guard.
     last_hidden: Mutex<Option<Instant>>,
     /// When the panel was last asked to show, for timing how long it takes to appear.
     shown_at: Mutex<Option<Instant>>,
@@ -107,17 +108,18 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn toggle(app: &AppHandle) {
+pub fn toggle(app: &AppHandle, from_tray: bool) {
     let Some(win) = app.get_webview_window(LABEL) else { return };
-    let just_hidden = app
+    let same_click = from_tray && app
         .state::<PanelState>()
         .last_hidden
         .lock()
         .unwrap()
         .is_some_and(|t| t.elapsed() < REOPEN_GUARD);
-    if is_open(&win) {
+    if is_open(&win) && !closing(&win) {
         hide(&win);
-    } else if !just_hidden {
+    } else if !same_click {
+        // Also while it is still on its way out: it turns round.
         app.state::<PanelState>().hover.store(false, Ordering::Relaxed);
         show(&win);
     }
@@ -182,7 +184,7 @@ pub fn set_shortcut(app: &AppHandle, keys: &str) -> Result<(), String> {
     app.global_shortcut()
         .on_shortcut(keys, |app, _, event| {
             if event.state == ShortcutState::Pressed {
-                toggle(app);
+                toggle(app, false);
             }
         })
         .map_err(|e| {
@@ -212,7 +214,7 @@ pub fn open_panel(app: AppHandle) {
 /// Opens the panel if it isn't already open. Used when Traywise is launched a second time.
 pub fn open(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(LABEL)
-        && !is_open(&win)
+        && (!is_open(&win) || closing(&win))
     {
         app.state::<PanelState>().hover.store(false, Ordering::Relaxed);
         show(&win);
@@ -237,6 +239,11 @@ fn is_open(win: &WebviewWindow) -> bool {
     win.hwnd().is_ok_and(|h| unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() })
 }
 
+/// On its way out: still on the screen for OUT_MS.
+fn closing(win: &WebviewWindow) -> bool {
+    win.state::<PanelState>().closing.load(Ordering::Relaxed)
+}
+
 fn show(win: &WebviewWindow) {
     win.state::<PanelState>().closing.store(false, Ordering::Relaxed);
     *win.state::<PanelState>().shown_at.lock().unwrap() = Some(Instant::now());
@@ -248,7 +255,7 @@ fn show(win: &WebviewWindow) {
     let settings = win.state::<SettingsState>().get();
     // Only Glass's Clear variant uses the number (glass.css).
     let sampled = settings.look == Look::Glass && settings.glass_clear;
-    let backdrop = if sampled { win.hwnd().ok().and_then(backdrop_brightness) } else { None };
+    let backdrop = if sampled && !is_open(win) { win.hwnd().ok().and_then(backdrop_brightness) } else { None };
     if hover {
         // Shown without taking the keyboard, so typing elsewhere carries on; a click gives it focus.
         // (SW_SHOWNOACTIVATE also un-minimises.)
@@ -347,21 +354,25 @@ fn brightness(bgra: &[u8]) -> u8 {
 
 fn hide(win: &WebviewWindow) {
     let state = win.state::<PanelState>();
-    // The tiles blur away first (shell/island.css).
+    if closing(win) {
+        return;
+    }
+    *state.last_hidden.lock().unwrap() = Some(Instant::now());
+    // The page fades first (shell/island.css).
     if is_open(win) && animations_on() {
-        if state.closing.swap(true, Ordering::Relaxed) {
-            return; // already closing
-        }
-        *state.last_hidden.lock().unwrap() = Some(Instant::now());
+        state.closing.store(true, Ordering::Relaxed);
         let id = state.anim.fetch_add(1, Ordering::Relaxed) + 1;
         page_state(win, Some("out"));
         let w = win.clone();
         std::thread::spawn(move || {
             std::thread::sleep(OUT_MS);
-            if w.state::<PanelState>().anim.load(Ordering::Relaxed) == id {
-                let w2 = w.clone();
-                let _ = w.run_on_main_thread(move || hide_now(&w2));
-            }
+            let w2 = w.clone();
+            // Checked on the main thread, where opening happens too: it may have been opened again.
+            let _ = w.run_on_main_thread(move || {
+                if w2.state::<PanelState>().anim.load(Ordering::Relaxed) == id {
+                    hide_now(&w2);
+                }
+            });
         });
         return;
     }
@@ -379,9 +390,10 @@ fn hide_now(win: &WebviewWindow) {
     // Ready for the next open: the page waits with nothing showing ("pre"), because a message sent as
     // the panel shows can reach the page a few frames late, and the tiles would flash first.
     page_state(win, animations_on().then_some("pre"));
+    // Back to Home while nobody is looking, so the next open never starts with the last page.
+    let _ = win.eval("dispatchEvent(new Event('tw-hidden'))");
     webview::set_active(win, false);
     win.state::<Modules>().panel_visible(false);
-    *win.state::<PanelState>().last_hidden.lock().unwrap() = Some(Instant::now());
     crate::updater::check(win.app_handle());
     restart_for_blur(win);
 }
@@ -402,12 +414,12 @@ fn restart_for_blur(win: &WebviewWindow) {
     }
 }
 
-/// How long the tiles take to come in (the last one starts about 0.5 s in), and to blur away.
+/// How long the tiles take to come in (the last one starts 90 ms in), and the page to fade away.
 /// Shell/island.css has the same numbers.
-const IN_MS: Duration = Duration::from_millis(1000);
-const OUT_MS: Duration = Duration::from_millis(390);
+const IN_MS: Duration = Duration::from_millis(330);
+const OUT_MS: Duration = Duration::from_millis(130);
 /// The longest the page waits for its tiles' data before coming in anyway.
-const HOLD_MS: Duration = Duration::from_millis(400);
+const HOLD_MS: Duration = Duration::from_millis(150);
 
 /// Sets which part of the open/close animation the page is in (`html[data-island]`: "pre", "in" or
 /// "out"), or none.
@@ -479,7 +491,7 @@ pub fn autotest(app: AppHandle) {
             show(&win);
             std::thread::sleep(Duration::from_millis(400));
             hide(&win);
-            std::thread::sleep(Duration::from_millis(200));
+            std::thread::sleep(OUT_MS + Duration::from_millis(300)); // really hidden, or the next open is not one
         }
     });
 }

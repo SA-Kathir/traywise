@@ -97,6 +97,18 @@ function App() {
     const left = () => close(LEAVE_MS);
     const back = () => clearTimeout(leave);
     const root = document.documentElement;
+    // Every open starts on the main view, like Windows' own flyouts. Done as the panel hides, so the next
+    // open never starts with a glimpse of the last page (and again as it opens, to be sure).
+    const home = () => {
+      setView("home");
+      setPage(0);
+      setEditing(false);
+      setAdding(false);
+      setChanging(null);
+      setOverview(false);
+      setFailed(null);
+    };
+    window.addEventListener("tw-hidden", home);
     const unlisten = events.panelShown.listen((e) => {
       const { backdrop, hover, no_blur } = e.payload;
       // Glass: Energy saver took the blur away (until the app restarts), so the tint goes solid.
@@ -115,19 +127,14 @@ function App() {
         root.addEventListener("pointerdown", click);
         close(NEVER_ENTERED_MS);
       }
-      setView("home"); // every open starts on the main view, like Windows' own flyouts
-      setPage(0);
-      setEditing(false);
-      setAdding(false);
-      setChanging(null);
-      setOverview(false);
-      setFailed(null);
+      home();
       // Report click-to-drawn time: two animation frames means the browser has really drawn.
       requestAnimationFrame(() => requestAnimationFrame(() => commands.panelPainted()));
       // The tiles come in once they all have their data (Rust waits for this, but not for long).
       settled().then(() => commands.panelReady());
     });
     return () => {
+      window.removeEventListener("tw-hidden", home);
       unlisten.then((stop) => stop());
     };
   }, []);
