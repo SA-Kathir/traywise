@@ -7,12 +7,13 @@
 .look-glass {
   /* The drop shadow every tile, card, bar and pill has: none for now (a transparent one keeps the lists valid). */
   --tw-glass-drop: 0 0 0 0 transparent;
-  /* Panel. A fixed tint, never adapted to the desktop: the app doesn't read it. */
-  --tw-glass-frost: rgb(14 17 22 / 0.2);
+  /* Panel. Nearly clear over a dark desktop, so its colours come through, and darker over a bright one,
+     so white text still reads (--backdrop: how bright it is behind the panel, 0 to 1, see panel.rs). */
+  --tw-glass-frost: rgb(14 17 22 / calc(0.2 + var(--backdrop, 0) * 0.5));
   /* The same panel without blur (Energy saver): a frosted grey, nearly solid. */
   --tw-glass-frost-solid: rgb(34 38 46 / 0.95);
   /* Tile sheets (the translucent fill of a tile, and a lit or active one). */
-  --tw-glass-slab: rgb(14 17 22 / 0.36);
+  --tw-glass-slab: linear-gradient(180deg, rgb(255 255 255 / calc(0.13 - var(--backdrop, 0) * 0.08)), rgb(255 255 255 / calc(0.06 - var(--backdrop, 0) * 0.02)));
   --tw-glass-slab-on: rgb(255 255 255 / 0.15);
   --tw-glass-slab-fill: rgb(255 255 255 / 0.3);
   --tw-glass-slab-track: rgb(255 255 255 / 0.14);
@@ -24,13 +25,15 @@
   /* A deeper, more saturated blue for lit glass bodies and rims, so the blue itself pops. */
   --tw-glass-blue: #3d8bff;
   /* The lit rim: a 1 px gradient edge, bright at the top left and bottom right. */
-  --tw-glass-rim-0: rgb(255 255 255 / 0.55);
-  --tw-glass-rim-1: rgb(255 255 255 / 0.1);
-  --tw-glass-rim-2: rgb(255 255 255 / 0.05);
-  --tw-glass-rim-3: rgb(255 255 255 / 0.28);
+  --tw-glass-rim-0: rgb(255 255 255 / 0.42);
+  --tw-glass-rim-1: rgb(255 255 255 / 0.14);
+  --tw-glass-rim-2: rgb(255 255 255 / 0.08);
+  --tw-glass-rim-3: rgb(255 255 255 / 0.24);
+  /* Corners: the panel is square, the tiles on it only slightly round. */
+  --tw-glass-radius: 12px;
   --tw-glass-shadow: rgb(0 0 0 / 0.34);
   --tw-glass-text: #f7f8fa;
-  --tw-glass-text-2: rgb(255 255 255 / 0.78);
+  --tw-glass-text-2: rgb(255 255 255 / 0.86);
   --tw-glass-text-3: rgb(255 255 255 / 0.62);
   /* The shared variables liquid.css is built on. */
   --ink: 255 255 255;
@@ -44,13 +47,12 @@
 
 /* The classes are on html too, so its two pseudo-elements frame the whole window: the tint under
    everything, and the lit rim (a 1 px gradient edge, cut out with a mask) over it. The window itself
-   is transparent; Windows draws the blur behind the tint. 32px matches GLASS_RADIUS in panel.rs. */
+   is transparent; Windows draws the blur behind the tint. Square corners, as GLASS_RADIUS in panel.rs. */
 html.look-glass::before,
 html.look-glass::after {
   content: "";
   position: fixed;
   inset: 16px;
-  border-radius: 32px;
   pointer-events: none;
 }
 html.look-glass::before {
@@ -63,17 +65,8 @@ html.look-glass[data-solid]::before {
 }
 html.look-glass::after {
   z-index: 100;
-  padding: 1.5px;
-  /* The same neutral rim the tiles have: light at the top left and bottom right, fading between, over
-     a thin even edge all round so the outline never disappears into the blur. */
-  background:
-    linear-gradient(135deg, var(--tw-glass-rim-0), var(--tw-glass-rim-1) 30%, var(--tw-glass-rim-2) 70%, var(--tw-glass-rim-3)),
-    linear-gradient(rgb(255 255 255 / 0.18) 0 0);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  /* One even line on the panel's own edge. */
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
 }
 .panel.look-glass {
   color: var(--tw-glass-text);
@@ -87,21 +80,13 @@ html.look-glass::after {
 
 /* ---- Cards and tiles ----------------------------------------------------------------------- */
 
-/* A translucent sheet. The lit rim is the same 1 px gradient edge as the panel's (bright only at the
-   top left and bottom right, fading between), cut out with a mask; no white fill, no glow. */
+/* A pane of glass set into the panel: a step lighter than it, lighter still at the top where the light
+   falls, with a lit rim (a 1 px gradient edge, cut out with a mask) and a soft shadow. */
 .look-glass :is(section, .tile, .stats) {
   border: none;
-  border-radius: 24px;
-  /* As in the design: a 7% sheet, no blur and no gloss of its own (it sits on the panel's blur), a
-     soft lift shadow, and the rim below. */
+  border-radius: var(--tw-glass-radius);
   background: var(--tw-glass-slab);
-  /* The glass lip: a soft, thicker light along the top-left and bottom-right edges only, where light
-     would catch the thickness of the glass (the references' clear glass), and a faint glow inside. */
-  box-shadow:
-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
-    0 0 16px -6px rgb(255 255 255 / 0.2),
-    var(--tw-glass-drop);
+  box-shadow: var(--tw-glass-drop);
 }
 .look-glass :is(section, .tile, .stats)::after {
   content: "";
@@ -180,6 +165,11 @@ html.look-glass::after {
   background: transparent;
 }
 .look-glass .icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border-radius: 50%;
 }
 /* The main button of a card (Connect, Start): lit like a selected tile, with a glow. */
@@ -305,12 +295,6 @@ html.look-glass::after {
   color: var(--tw-glass-accent);
 }
 /* Hovering any tile lights its rim in the accent with a soft glow, whatever state it is in. */
-.look-glass .tile:hover:not(.on) {
-  box-shadow:
-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
-    var(--tw-glass-drop);
-}
 .look-glass .tile:hover::after {
   opacity: 1;
   padding: 1.5px;
@@ -343,7 +327,7 @@ html.look-glass::after {
 }
 /* Edit mode: the dashed outline and the badges are glass too, not solid accent. */
 .look-glass .board.editing .board-tile {
-  border-radius: 24px;
+  border-radius: var(--tw-glass-radius);
   outline-color: color-mix(in srgb, var(--tw-glass-accent) 45%, transparent);
 }
 .look-glass .board-slot.dragging .board-tile,
@@ -358,21 +342,6 @@ html.look-glass::after {
     inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent);
 }
 
-/* ---- Room for the round corners ----------------------------------------------------------- */
-
-/* The tiles' corners are rounder (24 px) than the padding was drawn for, so names and the arrow sat
-   too close to the curve. A little more room on the left and top. */
-.look-glass .board {
-  --tile-pad: 12px 16px;
-}
-.look-glass .tile-more {
-  top: 9px;
-  right: 10px;
-}
-.look-glass :is(section, .stats) {
-  padding: 16px 18px;
-}
-
 /* ---- The window's margin, the panel's shadow and a defined edge --------------------------------- */
 
 /* The window is 16 px bigger than the panel all round (GLASS_PAD in panel.rs), clear, for the panel's
@@ -381,24 +350,13 @@ html.look-glass body {
   box-sizing: border-box;
   padding: 16px;
 }
-/* The same shadow the tiles have, round the whole panel; and a dark outline and soft inner shadow on
-   its own edge, so it stays defined against any desktop. */
+/* The panel's shadow on the desktop. */
 html.look-glass::before {
   box-shadow:
     0 8px 18px -6px rgb(0 0 0 / 0.6),
     0 2px 5px rgb(0 0 0 / 0.3);
 }
-html.look-glass::after {
-  inset: 17.5px;
-  border-radius: 30.5px;
-}
-/* Tiles, the tab bar and the round buttons at the top lift off the panel with deeper shadows. */
-.look-glass :is(section, .tile, .stats) {
-  box-shadow:
-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
-    var(--tw-glass-drop);
-}
+/* The tab bar and the round buttons at the top lift off the panel with deeper shadows. */
 .look-glass .tabs {
   position: relative;
   box-shadow:
@@ -415,7 +373,6 @@ html.look-glass::after {
 /* The Add tiles tray and its dimmer sit inside the panel, not the margin. */
 .look-glass .scrim {
   inset: 16px;
-  border-radius: 32px;
 }
 .look-glass .tray {
   left: 24px;
@@ -433,7 +390,11 @@ html.look-glass.glass-clear::after {
   display: none;
 }
 .look-glass.glass-clear {
-  --tw-glass-slab: rgb(14 17 22 / calc(0.5 + var(--backdrop, 0) * 0.3));
+  --tw-glass-slab: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)), rgb(14 17 22 / calc(0.42 + var(--backdrop, 0) * 0.36));
+}
+/* Lit tiles have no panel behind them either, so they get a darker body for their white text. */
+.look-glass.glass-clear {
+  --lit-under: calc(0.1 + var(--backdrop, 0) * 0.25);
 }
 /* The name of the app and the buttons share one big pill, like the tab bar below it. */
 .glass-clear.panel > header {
@@ -516,25 +477,29 @@ html.look-glass body::after {
 
 /* ---- Vivid: the brighter style ------------------------------------------------------------------ */
 
-/* Soft (the default) has no shadow under the tiles, no accent rim and a gentle tint on lit ones. Vivid is
-   the look from before the design's thin edge: a deep drop shadow under every tile, and lit tiles with a
-   2 px accent rim, hottest at the two corners, a blue lip and a light tint. Hover is the same full accent ring as in Soft. */
+/* Soft (the default) has no shadow under the tiles and a gentle tint on lit ones. In Vivid the tiles lift
+   off the panel, and lit ones glow in the accent. */
 .look-glass.glass-vivid {
-  --tw-glass-drop: 0 12px 24px -6px rgb(0 0 0 / 0.6), 0 2px 5px rgb(0 0 0 / 0.3);
+  --tw-glass-drop: 0 8px 18px -8px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.2);
 }
+/* Switched on: frosted glass held up to the light (darker under the tint over a bright desktop, so the
+   white text reads). Milky in the accent, brightest where the light comes in
+   at the top and along its edges, with white text and the accent only in the glass itself. */
 .glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on) {
+  --lit: var(--tw-glass-blue);
+  --lit-soft: var(--tw-glass-accent);
   background:
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--tw-glass-blue) 9%, transparent),
-      color-mix(in srgb, var(--tw-glass-blue) 3%, transparent)
-    ),
-    var(--tw-glass-slab);
+    radial-gradient(120% 90% at 50% -10%, color-mix(in srgb, var(--lit-soft) 42%, transparent), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--lit) 34%, transparent) 0 0),
+    linear-gradient(rgb(14 17 22 / calc(var(--lit-under, 0) + var(--backdrop, 0) * 0.68)) 0 0);
   box-shadow:
-    inset 2px 2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 55%, #fff),
-    inset -2px -2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 85%, #fff 15%),
-    inset 0 0 22px -6px color-mix(in srgb, var(--tw-glass-blue) 18%, transparent),
-    0 6px 18px rgb(0 0 0 / 0.16);
+    inset 0 0 14px -2px color-mix(in srgb, var(--lit-soft) 55%, transparent),
+    inset 0 1px 1px rgb(255 255 255 / 0.35),
+    0 6px 18px -6px color-mix(in srgb, var(--lit) 55%, transparent);
+  color: #fff;
+}
+.glass-vivid .tile.on .tile-detail {
+  color: rgb(255 255 255 / 0.86);
 }
 .glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on)::after {
   content: "";
@@ -543,14 +508,14 @@ html.look-glass body::after {
   border-radius: inherit;
   pointer-events: none;
   opacity: 1;
-  padding: 2px;
+  padding: 1.5px;
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--tw-glass-accent) 70%, #fff),
-    color-mix(in srgb, var(--tw-glass-blue) 55%, transparent) 20%,
-    color-mix(in srgb, var(--tw-glass-blue) 22%, transparent) 50%,
-    color-mix(in srgb, var(--tw-glass-blue) 55%, transparent) 80%,
-    color-mix(in srgb, var(--tw-glass-accent) 70%, #fff)
+    color-mix(in srgb, var(--lit-soft) 45%, #fff),
+    color-mix(in srgb, var(--lit-soft) 60%, transparent) 25%,
+    color-mix(in srgb, var(--lit) 45%, transparent) 55%,
+    color-mix(in srgb, var(--lit-soft) 60%, transparent) 80%,
+    color-mix(in srgb, var(--lit-soft) 45%, #fff)
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -558,20 +523,10 @@ html.look-glass body::after {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
+/* Focus's break has a colour of its own. */
 .glass-vivid .tile.pomo.rest.on {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--pomo-rest-deep) 22%, transparent), color-mix(in srgb, var(--pomo-rest-deep) 8%, transparent)),
-    var(--tw-glass-slab);
-}
-.glass-vivid .tile.pomo.rest.on::after {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--pomo-rest) 70%, #fff),
-    color-mix(in srgb, var(--pomo-rest-deep) 55%, transparent) 20%,
-    color-mix(in srgb, var(--pomo-rest-deep) 22%, transparent) 50%,
-    color-mix(in srgb, var(--pomo-rest-deep) 55%, transparent) 80%,
-    color-mix(in srgb, var(--pomo-rest) 70%, #fff)
-  );
+  --lit: var(--pomo-rest-deep);
+  --lit-soft: var(--pomo-rest);
 }
 
 /* ---- Hover on the tab bar --------------------------------------------------------------------- */

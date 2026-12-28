@@ -246,8 +246,8 @@ fn show(win: &WebviewWindow) {
     sync_glass(win);
     // Before showing it, so the sample is of what's behind the panel, not the panel.
     let settings = win.state::<SettingsState>().get();
-    // Only Glass's Clear variant uses the number (glass.css).
-    let sampled = settings.look == Look::Glass && settings.glass_clear;
+    // Only Glass uses the number, for how dark its tint has to be (glass.css).
+    let sampled = settings.look == Look::Glass;
     let backdrop = if sampled { win.hwnd().ok().and_then(backdrop_brightness) } else { None };
     if hover {
         // Shown without taking the keyboard, so typing elsewhere carries on; a click gives it focus.
@@ -623,8 +623,8 @@ fn framed(settings: &Settings) -> bool {
     }
 }
 
-/// Glass look's corner radius, in logical pixels (the CSS uses the same).
-const GLASS_RADIUS: f32 = 32.0;
+/// Glass look's corner radius, in logical pixels (the CSS uses the same): square.
+const GLASS_RADIUS: f32 = 0.0;
 /// Glass look: the clear margin round the panel, in logical pixels, for its shadow (`html.look-glass body`
 /// in glass.css has the same number).
 const GLASS_PAD: f64 = 16.0;
