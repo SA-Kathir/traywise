@@ -54,6 +54,7 @@ export function Pages({
       const by = arrow || { PageUp: -1, PageDown: 1 }[e.key];
       // (Nor behind an open tray, like the one for changing a tile.)
       if (!by || (e.target as Element).closest("input, textarea") || document.querySelector(".tray")) return;
+      if (!row.current) return; // another tab is just taking over
       e.preventDefault();
       go(shown() + by);
     };
