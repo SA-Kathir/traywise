@@ -1,5 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { startTransition, Suspense, useEffect, useRef, useState } from "react";
+import { startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commands, events, type ModuleId, type Settings } from "./bindings";
 import { categories, modules, tileModule, type Category, type Size } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
@@ -169,6 +169,19 @@ function App() {
   const glass = settings?.look === "glass";
   useEffect(() => (glass ? trackGlassShapes() : undefined), [glass]);
 
+  // Glass: dragging along the tab bar goes through the pages, each sliding in from its side.
+  const scroller = useRef<HTMLDivElement>(null);
+  const slideFrom = useRef(0);
+  useLayoutEffect(() => {
+    const from = slideFrom.current;
+    slideFrom.current = 0;
+    if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const page = scroller.current!;
+    page.getAnimations().forEach((a) => a.cancel());
+    page.animate([{ translate: `${from * 56}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    page.scrollTop = 0;
+  }, [view]);
+
   // The very first start: the panel opens by itself, since Windows hides a new tray icon among the others.
   const firstRun = settings !== null && !settings.onboarded && settings.lastSeenVersion === null;
   useEffect(() => {
@@ -298,7 +311,10 @@ function App() {
         <Tabs
           tabs={[{ id: "home", name: "Home", icon: HOME }, ...tabs.map((t) => ({ id: t, ...categories[t] }))]}
           value={view}
-          onPick={(t) => startTransition(() => (setView(t as "home" | Category), setGoTo(null)))}
+          onPick={(t, side) => {
+            slideFrom.current = settings.look === "glass" ? side : 0;
+            startTransition(() => (setView(t as "home" | Category), setGoTo(null)));
+          }}
           liquid={settings.look === "glass"}
         />
       )}
@@ -332,7 +348,7 @@ function App() {
         </div>
       )}
 
-      <div className="scroll">
+      <div className="scroll" ref={scroller}>
       <UpdateNotice />
       {view === "home" && <WhatsNew version={version} />}
       {/* Around the whole page, with startTransition: the old page stays until the new one is loaded. A fallback
