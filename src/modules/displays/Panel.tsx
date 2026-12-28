@@ -114,7 +114,7 @@ export function Tiles({ kind, size, open }: TileProps) {
     );
   // 4×2: a row per screen (three fit).
   return (
-    <div className="tile vol size-4x2">
+    <div className={`tile vol size-4x2${changeable.length > 2 ? " three" : ""}`}>
       <div className="vol-main">
         <div className="vol-head">
           <button className="tile-title" title="Details" onClick={open}>

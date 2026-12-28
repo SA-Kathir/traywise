@@ -571,6 +571,25 @@
 .look-dot .vol .num {
   font-size: 20px;
 }
+/* Refresh rates: small digits, so four fit a line. */
+.look-dot .refresh-row .num {
+  font-size: 16px;
+}
+/* Three screens on the 4×2: thinner bars, so the third one fits. */
+.look-dot .vol.three .vol-main {
+  gap: 0;
+}
+.look-dot .vol.three .vol-app .num {
+  font-size: 16px;
+  line-height: 16px;
+}
+.look-dot .vol.three .vol-bar input[type="range"],
+.look-dot .vol.three .vol-bar input[type="range"]::-webkit-slider-runnable-track {
+  height: 18px;
+}
+.look-dot .vol.three .vol-bar input[type="range"]::-webkit-slider-runnable-track {
+  border-radius: var(--tw-radius-sm);
+}
 .look-dot .vol-big .num {
   font-size: 48px;
 }

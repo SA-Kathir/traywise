@@ -2674,6 +2674,16 @@ section > .setting:last-child {
 .refresh-row .segmented button {
   white-space: nowrap;
 }
+/* More than four rates don't fit one line: a grid, like the Project choices. */
+.refresh-row .rates {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.refresh-row .rates button {
+  justify-content: center;
+  min-height: 32px;
+  padding: 0;
+  gap: 3px;
+}
 .tile-detail.block {
   display: block;
 }
