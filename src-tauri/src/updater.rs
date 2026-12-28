@@ -14,8 +14,11 @@ use windows::core::{HSTRING, PCWSTR};
 
 use crate::modules::focus;
 use crate::settings::SettingsState;
+use crate::shell::{panel, tray};
 
 const INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// How long GitHub may stay silent.
+const STALLED: Duration = Duration::from_secs(20);
 
 #[derive(Default)]
 pub struct UpdateState {
@@ -58,7 +61,8 @@ pub fn check(app: &AppHandle) {
 async fn look(app: &AppHandle) -> tauri_plugin_updater::Result<Option<String>> {
     // Starting the installer ends the process at once, so what has to happen on exit happens here.
     let leaving = app.clone();
-    let updater = app.updater_builder().on_before_exit(move || {
+    // Without these a connection that stalls would leave "Looking…" or the download hanging for good.
+    let updater = app.updater_builder().configure_client(|c| c.connect_timeout(STALLED).read_timeout(STALLED)).on_before_exit(move || {
         focus::leaving(&leaving);
         leaving.cleanup_before_exit(); // what the plugin does when no hook is set
     });
@@ -126,6 +130,17 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
         .await
         .map_err(|e| {
             focus::stayed(&stayed);
+            // If it got as far as starting the installer, the tray icon and the panel are gone: bring them back,
+            // so the error is seen.
+            let app = stayed.clone();
+            let _ = stayed.run_on_main_thread(move || {
+                if app.tray_by_id(tray::ID).is_none() {
+                    if let Err(e) = tray::create(&app) {
+                        eprintln!("tray: couldn't bring the icon back: {e}");
+                    }
+                    panel::open(&app);
+                }
+            });
             e.to_string()
         })
 }
