@@ -52,6 +52,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             modules::displays::displays_set_refresh,
             modules::displays::displays_set_project,
             modules::quick_toggles::quick_toggles_state,
+            modules::quick_toggles::quick_toggles_connectivity,
             modules::quick_toggles::quick_toggles_set_dark,
             modules::quick_toggles::quick_toggles_set_desktop_icons,
             modules::quick_toggles::quick_toggles_lock,

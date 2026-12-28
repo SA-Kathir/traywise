@@ -6,7 +6,7 @@
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use windows::Win32::Foundation::{ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD, RegGetValueW, RegSetKeyValueW};
@@ -24,6 +24,7 @@ use windows::Networking::NetworkOperators::{
 
 use crate::module::{Module, ModuleId};
 use crate::radios::{airplane_mode, blocking, mta, set_airplane_mode};
+use crate::settings::SettingsState;
 
 const PERSONALIZE: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 /// The desktop's own "Show desktop icons" menu command.
@@ -71,9 +72,13 @@ impl Module for QuickToggles {
     fn panel_visible(&mut self, visible: bool) {
         if visible {
             publish(&self.app);
-            // The radios and the hotspot make Windows wait: their part comes in a moment later.
-            let app = self.app.clone();
-            std::thread::spawn(move || publish_connectivity(&app));
+            // The radios and the hotspot make Windows wait: their part comes in a moment later, and only for a
+            // board that shows them. (A tile just added asks by itself: `quick_toggles_connectivity`.)
+            let pages = self.app.state::<SettingsState>().get().pages;
+            if pages.iter().flatten().flatten().any(|t| t.id == "quick-toggles/airplane" || t.id == "quick-toggles/hotspot") {
+                let app = self.app.clone();
+                std::thread::spawn(move || publish_connectivity(&app));
+            }
         }
     }
 }
@@ -103,6 +108,13 @@ fn read() -> QuickTogglesState {
         airplane,
         hotspot,
     }
+}
+
+/// Reads airplane mode and the hotspot, for a tile that has just appeared. The answer comes as an event.
+#[tauri::command]
+#[specta::specta]
+pub async fn quick_toggles_connectivity(app: AppHandle) {
+    blocking(move || publish_connectivity(&app)).await
 }
 
 #[tauri::command]

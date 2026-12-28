@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { commands, events } from "../../bindings";
 import { Tile } from "../../shell/Tile";
 import { report } from "../../shell/report";
@@ -17,6 +18,11 @@ const HOTSPOT = String.fromCodePoint(0xe704); // "Mobile hotspot"
 /** Home tiles: dark mode, desktop icons, lock, airplane mode, hotspot. They have no page of their own. */
 export default function Tiles({ kind, size }: TileProps) {
   const state = useLive(commands.quickTogglesState, events.quickTogglesChanged);
+  // Rust only reads these two (slow) for a board that shows them: one just added, or in the gallery, asks.
+  const connectivity = kind === "airplane" || kind === "hotspot";
+  useEffect(() => {
+    if (connectivity) commands.quickTogglesConnectivity();
+  }, [connectivity]);
   if (!state) return null;
   if (kind === "dark")
     return (
@@ -41,7 +47,7 @@ export default function Tiles({ kind, size }: TileProps) {
       />
     );
   // The next two come a moment after the rest (Windows makes them wait) and may not exist on this PC.
-  if (kind === "airplane" || kind === "hotspot") {
+  if (connectivity) {
     const air = kind === "airplane";
     const on = air ? state.airplane : state.hotspot;
     const label = air ? "Airplane mode" : "Hotspot";

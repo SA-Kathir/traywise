@@ -2,6 +2,7 @@
 //! Windows Settings pages they link to.
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
@@ -26,6 +27,21 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stat
     tauri::async_runtime::spawn_blocking(work).await.expect("a blocking task panicked")
 }
 
+/// This PC's radios. Three modules ask within the same moment as the panel opens: they share one listing.
+fn radios() -> windows::core::Result<Vec<Radio>> {
+    static LAST: Mutex<Option<(Instant, Vec<Radio>)>> = Mutex::new(None);
+    mta();
+    let mut last = LAST.lock().unwrap();
+    if let Some((at, list)) = last.as_ref()
+        && at.elapsed() < Duration::from_secs(2)
+    {
+        return Ok(list.clone());
+    }
+    let list: Vec<Radio> = Radio::GetRadiosAsync()?.join()?.into_iter().collect();
+    *last = Some((Instant::now(), list.clone()));
+    Ok(list)
+}
+
 /// Whether this PC's radio of a kind is on; None if it has none.
 pub fn radio_on(kind: RadioKind) -> Option<bool> {
     radio(kind).ok().flatten().map(|r| r.State() == Ok(RadioState::On))
@@ -48,8 +64,7 @@ pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), String> {
 /// Airplane mode as Windows means it: every radio (Wi-Fi, Bluetooth, mobile) is off. None if this
 /// PC has no radios, or Windows won't say.
 pub fn airplane_mode() -> Option<bool> {
-    mta();
-    let radios = Radio::GetRadiosAsync().ok()?.join().ok()?;
+    let radios = radios().ok()?;
     let mut any = false;
     for r in radios {
         any = true;
@@ -111,8 +126,7 @@ pub fn set_airplane_mode(on: bool) -> Result<(), String> {
 
 /// This PC's first radio of a kind, if it has one.
 fn radio(kind: RadioKind) -> windows::core::Result<Option<Radio>> {
-    mta();
-    Ok(Radio::GetRadiosAsync()?.join()?.into_iter().find(|r| r.Kind() == Ok(kind)))
+    Ok(radios()?.into_iter().find(|r| r.Kind() == Ok(kind)))
 }
 
 /// The Windows Settings pages the UI can open: only these, never an arbitrary link.

@@ -94,6 +94,8 @@ export const commands = {
 	displaysSetRefresh: (id: string, hz: number) => typedError<null, string>(__TAURI_INVOKE("displays_set_refresh", { id, hz })),
 	displaysSetProject: (project: Project) => typedError<null, string>(__TAURI_INVOKE("displays_set_project", { project })),
 	quickTogglesState: () => __TAURI_INVOKE<QuickTogglesState>("quick_toggles_state"),
+	/**  Reads airplane mode and the hotspot, for a tile that has just appeared. The answer comes as an event. */
+	quickTogglesConnectivity: () => __TAURI_INVOKE<void>("quick_toggles_connectivity"),
 	/**  Switches apps and Windows itself between dark and light, like Settings > Personalization > Colors. */
 	quickTogglesSetDark: (dark: boolean) => typedError<null, string>(__TAURI_INVOKE("quick_toggles_set_dark", { dark })),
 	quickTogglesSetDesktopIcons: (show: boolean) => typedError<null, string>(__TAURI_INVOKE("quick_toggles_set_desktop_icons", { show })),
