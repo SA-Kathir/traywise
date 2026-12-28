@@ -43,7 +43,13 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
   const tick = useRef(0);
   useEffect(() => {
     const el = root.current!;
+    // A wheel already scrolling the board carries on past the dial: it only takes one started over it.
+    const board = el.closest(".scroll");
+    let passing = -Infinity;
+    const scrolled = () => (passing = performance.now());
+    board?.addEventListener("scroll", scrolled);
     const wheel = (e: WheelEvent) => {
+      if (performance.now() - passing < 250) return void scrolled();
       // A sideways swipe (or Shift + wheel) is the page's: it carries on to the pages' own scrolling.
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
@@ -55,7 +61,10 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
       send(now.current);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      board?.removeEventListener("scroll", scrolled);
+    };
   }, [root, send]);
 }
 
