@@ -13,7 +13,7 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_
 use windows::Win32::System::Shutdown::LockWorkStation;
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, FindWindowW, GetParent, HWND_BROADCAST, IsWindowVisible, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
-    SendMessageW, WM_COMMAND, WM_SETTINGCHANGE,
+    WM_COMMAND, WM_SETTINGCHANGE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -144,7 +144,8 @@ pub fn quick_toggles_set_desktop_icons(app: AppHandle, show: bool) -> Result<(),
     if unsafe { IsWindowVisible(list) }.as_bool() != show {
         // The desktop's own command, so Windows remembers the choice as if it were picked by hand.
         let view = unsafe { GetParent(list) }.map_err(|e| e.to_string())?;
-        unsafe { SendMessageW(view, WM_COMMAND, Some(WPARAM(TOGGLE_DESKTOP_ICONS)), None) };
+        // (Not for ever: this is the UI's thread, and Explorer may be hung.)
+        unsafe { SendMessageTimeoutW(view, WM_COMMAND, WPARAM(TOGGLE_DESKTOP_ICONS), LPARAM(0), SMTO_ABORTIFHUNG, 1000, None) };
     }
     publish(&app);
     Ok(())
