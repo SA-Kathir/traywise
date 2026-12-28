@@ -4,6 +4,7 @@ import { commands, events, type ModuleId, type Settings } from "./bindings";
 import { categories, modules, type Category, type Size } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
 import { add, moveToPage, pack, resize, type Placed } from "./shell/board";
+import { Guard } from "./shell/Guard";
 import { Board, pagesToShow } from "./shell/HomeBoard";
 import { ModulesPage } from "./shell/ModulesPage";
 import { PageDots, Pages } from "./shell/Pages";
@@ -435,9 +436,11 @@ function CategoryPage({ ids }: { ids: ModuleId[] }) {
     return (
       <section key={id}>
         <h2>{name}</h2>
-        <Suspense fallback={<Pending />}>
-          <Panel />
-        </Suspense>
+        <Guard fallback={<p className="error">{name} couldn't be shown. Restarting Traywise may help.</p>}>
+          <Suspense fallback={<Pending />}>
+            <Panel />
+          </Suspense>
+        </Guard>
       </section>
     );
   });

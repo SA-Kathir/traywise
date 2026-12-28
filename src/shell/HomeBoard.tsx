@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { ModuleId } from "../bindings";
 import { defaultBoard, modules, tileModule, type Size } from "../modules";
 import { cycle, pairOrDefault, READING_CHOICES } from "../modules/system-monitor/readings";
+import { Guard } from "./Guard";
 import { useSettings } from "./SettingsContext";
 import { add, COLUMNS, compact, move, pack, remove, shift, type Placed } from "./board";
 import { groupOf, optionsOf } from "./options";
@@ -404,9 +405,11 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
             onKeyDown={editing ? (e) => keyDown(e, t) : undefined}
           >
             <div className="board-tile" inert={editing}>
-              <Suspense fallback={<Pending />}>
-                <Tiles kind={kindOf(t.id)} size={size} open={() => open(module)} readings={t.readings} />
-              </Suspense>
+              <Guard fallback={<div className={`tile size-${size}`} title={`${name} couldn't be shown`} />}>
+                <Suspense fallback={<Pending />}>
+                  <Tiles kind={kindOf(t.id)} size={size} open={() => open(module)} readings={t.readings} />
+                </Suspense>
+              </Guard>
             </div>
             {editing && (
               <>
