@@ -1,7 +1,9 @@
 //! User settings, saved as JSON in `%APPDATA%\Traywise\settings.json`.
 
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -12,8 +14,6 @@ use crate::module::{ModuleId, Modules};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    // shortcut: an unknown module id (one removed in a later version) makes the whole file
-    // invalid, so it falls back to defaults; skip unknown ids instead once modules get removed.
     pub enabled_modules: Vec<ModuleId>,
     pub look: Look,
     /// Dot only: no panel background, so the cards float over the desktop. (Tint had this too until 0.4; an old file may still say true.)
@@ -242,10 +242,20 @@ impl SettingsState {
 }
 
 /// No file yet: defaults. A field missing from the file (say, one added in a later version)
-/// gets its default. An unreadable file: defaults too, and the bad file is kept as
+/// gets its default, and so does one with a value this version doesn't know (say, a look added in a
+/// later one). An unreadable file: defaults for everything. Either way the file is kept as
 /// `settings.invalid.json` so the next save doesn't silently destroy it.
 fn read(path: &Path) -> Settings {
-    let Ok(text) = std::fs::read_to_string(path) else { return Settings::default() };
+    let aside = path.with_file_name("settings.invalid.json");
+    let text = match read_patiently(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Settings::default(),
+        Err(e) => {
+            eprintln!("couldn't read {} ({e}); using default settings", path.display());
+            let _ = std::fs::rename(path, aside);
+            return Settings::default();
+        }
+    };
     // Lay the file's fields over the defaults (rather than `#[serde(default)]`, which would make
     // every field optional in the generated TypeScript type).
     let merged = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text).and_then(|mut file| {
@@ -264,21 +274,62 @@ fn read(path: &Path) -> Settings {
         let serde_json::Value::Object(mut fields) = serde_json::to_value(Settings::default())? else {
             unreachable!("Settings serializes to a JSON object")
         };
+        let defaults = fields.clone();
         fields.extend(file);
-        serde_json::from_value(serde_json::Value::Object(fields))
+        serde_json::from_value(serde_json::Value::Object(fields.clone())).or_else(|e| {
+            eprintln!("{} has a value this version doesn't know ({e}); using its default", path.display());
+            let _ = std::fs::copy(path, &aside);
+            let known = keep_known(defaults, fields);
+            serde_json::from_value(serde_json::Value::Object(known))
+        })
     });
     merged.unwrap_or_else(|e| {
         eprintln!("{} is invalid ({e}); using default settings", path.display());
-        let _ = std::fs::rename(path, path.with_file_name("settings.invalid.json"));
+        let _ = std::fs::rename(path, &aside);
         Settings::default()
     })
 }
 
-/// Writes through a temporary file, so a crash mid-write can't leave a half-written settings.json.
+/// Reads the file, trying for up to a second while something else (a backup, an antivirus) has it locked.
+fn read_patiently(path: &Path) -> std::io::Result<String> {
+    for _ in 0..5 {
+        match std::fs::read_to_string(path) {
+            Err(e) if !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) => std::thread::sleep(Duration::from_millis(200)),
+            result => return result,
+        }
+    }
+    std::fs::read_to_string(path)
+}
+
+type Fields = serde_json::Map<String, serde_json::Value>;
+
+/// The defaults with every field of `file` that this version understands. Modules it doesn't know are left
+/// out, rather than losing the choice of all the others.
+fn keep_known(mut fields: Fields, file: Fields) -> Fields {
+    for (name, mut value) in file {
+        if name == "enabledModules"
+            && let Some(ids) = value.as_array_mut()
+        {
+            ids.retain(|id| serde_json::from_value::<ModuleId>(id.clone()).is_ok());
+        }
+        let before = fields.insert(name.clone(), value);
+        if serde_json::from_value::<Settings>(serde_json::Value::Object(fields.clone())).is_err()
+            && let Some(before) = before
+        {
+            fields.insert(name, before);
+        }
+    }
+    fields
+}
+
+/// Writes through a temporary file, so a crash or a power cut mid-write can't leave a half-written settings.json.
 fn write(path: &Path, settings: &Settings) -> std::io::Result<()> {
     std::fs::create_dir_all(path.parent().expect("settings path has a folder"))?;
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(settings)?)?;
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(serde_json::to_string_pretty(settings)?.as_bytes())?;
+    file.sync_all()?; // on the disk before it takes the old file's place
+    drop(file);
     std::fs::rename(tmp, path)
 }
 
@@ -442,6 +493,20 @@ mod tests {
         );
         std::fs::write(&path, r#"{ "board": null }"#).unwrap();
         assert_eq!(read(&path), Settings::default(), "0.2 default board");
+
+        // From a newer version: only what this one doesn't know falls back, and the file is kept aside.
+        let newer = r#"{ "look": "hologram", "preset": "plum", "enabledModules": ["wifi", "teleporter", "clock"], "onboarded": true }"#;
+        std::fs::write(&path, newer).unwrap();
+        assert_eq!(
+            read(&path),
+            Settings { preset: Preset::Plum, enabled_modules: vec![ModuleId::Wifi, ModuleId::Clock], onboarded: true, ..Settings::default() },
+            "newer file"
+        );
+        assert_eq!(std::fs::read_to_string(dir.join("settings.invalid.json")).unwrap(), newer);
+
+        std::fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        assert_eq!(read(&path), Settings::default(), "not text");
+        assert!(!path.exists() && dir.join("settings.invalid.json").exists(), "moved aside, so a save can't overwrite it");
 
         std::fs::write(&path, "{ not json").unwrap();
         assert_eq!(read(&path), Settings::default(), "invalid file");
