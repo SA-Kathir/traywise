@@ -54,6 +54,8 @@ pub fn airplane_mode() -> Option<bool> {
     for r in radios {
         any = true;
         if r.State() == Ok(RadioState::On) {
+            // Airplane mode is over, whoever ended it: what was on before it no longer matters.
+            WERE_ON.lock().unwrap().clear();
             return Some(false);
         }
     }
@@ -81,16 +83,27 @@ pub fn set_airplane_mode(on: bool) -> Result<(), String> {
         if on {
             *were_on = radios.iter().filter(|r| r.State() == Ok(RadioState::On)).map(name).collect();
         }
+        let set = |r: &Radio, state| -> windows::core::Result<RadioAccessStatus> { r.SetStateAsync(state)?.join() };
+        // Every radio gets its turn; the first that wouldn't switch is the one reported.
+        let mut result = Ok(());
         for r in radios.iter().filter(|r| on || comes_back(&name(r), &were_on)) {
-            let status = r.SetStateAsync(if on { RadioState::Off } else { RadioState::On })?.join()?;
-            if status != RadioAccessStatus::Allowed {
-                return Ok(Err(format!("Windows refused ({status:?})")));
+            let refused = match set(r, if on { RadioState::Off } else { RadioState::On }) {
+                Ok(RadioAccessStatus::Allowed) => continue,
+                Ok(status) => format!("Windows refused ({status:?})"),
+                Err(e) => e.to_string(),
+            };
+            result = result.and(Err(refused));
+        }
+        // Half in airplane mode isn't airplane mode: back to how it was.
+        if on && result.is_err() {
+            for r in radios.iter().filter(|r| were_on.contains(&name(r))) {
+                let _ = set(r, RadioState::On);
             }
         }
-        if !on {
+        if !on || result.is_err() {
             were_on.clear();
         }
-        Ok(Ok(()))
+        Ok(result)
     };
     mta();
     set().map_err(|e| e.to_string()).and_then(|r| r)
