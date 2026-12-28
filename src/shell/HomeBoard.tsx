@@ -72,7 +72,8 @@ export function pagesToShow(saved: Placed[][] | null, enabled: ModuleId[], auto:
  *  changed (it's the default). */
 export function withModules(saved: Placed[][] | null, before: ModuleId[], after: ModuleId[], auto: boolean) {
   if (!saved) return null;
-  const pages = saved.map((page) => page.filter((t) => after.includes(tileModule(t.id))));
+  // Tiles of a module switched off stay in the file (pagesToShow leaves them out), so they come back where they were.
+  const pages = [...saved];
   let first = pages[0] ?? [];
   for (const [id] of defaultBoard) {
     const module = tileModule(id);

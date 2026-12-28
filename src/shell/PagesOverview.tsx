@@ -136,7 +136,7 @@ export function PagesOverview({
             </div>
           ))}
           {canAdd && (
-            <button className="thumb thumb-add" aria-label="Add a page" title="Add a page" onClick={() => onChange([...pages, []], current)}>
+            <button className="thumb thumb-add" aria-label="Add a page" title="Add a page" onClick={() => onChange([...pages, []], pages.length)}>
               {ADD}
             </button>
           )}

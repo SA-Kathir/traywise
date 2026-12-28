@@ -2484,8 +2484,14 @@ section > .setting:last-child {
   justify-content: center;
   background: none;
 }
-/* A 16 x 12px target around each 6px dot. */
+/* A 16 x 24px target around each 6px dot (the ::after reaches past the strip). */
+.page-dots button::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
 .panel .page-dots button {
+  position: relative;
   width: 16px;
   height: 12px;
   min-width: 0;
@@ -2854,6 +2860,11 @@ section > .setting:last-child {
 }
 .chevron.open {
   transform: rotate(90deg);
+}
+
+/* A tab opened from a tile scrolls to that module's card. */
+.scroll > section {
+  scroll-margin-top: 8px;
 }
 
 /* ---- Accent edge ---------------------------------------------------------------------------- */

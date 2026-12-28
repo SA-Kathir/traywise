@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { startTransition, Suspense, useEffect, useState } from "react";
+import { startTransition, Suspense, useEffect, useRef, useState } from "react";
 import { commands, events, type ModuleId, type Settings } from "./bindings";
-import { categories, modules, type Category, type Size } from "./modules";
+import { categories, modules, tileModule, type Category, type Size } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
 import { add, moveToPage, pack, resize, type Placed } from "./shell/board";
 import { Guard } from "./shell/Guard";
@@ -47,6 +47,8 @@ function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   // Home, a category's tab, Settings, or the Modules page (opened from Settings).
   const [view, setView] = useState<"home" | Category | "settings" | "modules">("home");
+  /** The module whose tile was tapped: its tab opens on it. */
+  const [goTo, setGoTo] = useState<ModuleId | null>(null);
   // Edit mode on Home, its list of tiles to add, and its overview of pages.
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -195,8 +197,11 @@ function App() {
   // A page removed (or a settings file with fewer) leaves the last one on screen.
   const current = Math.min(page, pages.length - 1);
   const tiles = pages[current];
+  /** `next` with the tiles of modules that are off, which aren't shown but come back with their module. */
+  const withHidden = (next: Placed[][]) =>
+    next.map((p, i) => [...p, ...(settings.pages?.[i] ?? []).filter((t) => !enabled.includes(tileModule(t.id)))]);
   // Every change to the board is saved straight away, on the page on screen unless `at` says another.
-  const setBoard = (board: Placed[], at = current) => save({ ...settings, pages: pages.map((p, i) => (i === at ? board : p)) });
+  const setBoard = (board: Placed[], at = current) => save({ ...settings, pages: withHidden(pages.map((p, i) => (i === at ? board : p))) });
   /** Saves the pages and shows page `show`. */
   const setPages = (next: Placed[][], show: number) => {
     save({ ...settings, pages: next });
@@ -288,7 +293,7 @@ function App() {
               className={view === t ? "on" : ""}
               aria-label={t === "home" ? "Home" : categories[t].name}
               title={t === "home" ? "Home" : categories[t].name}
-              onClick={() => startTransition(() => setView(t))}
+              onClick={() => startTransition(() => (setView(t), setGoTo(null)))}
             >
               {t === "home" ? HOME : categories[t].icon}
             </button>
@@ -304,7 +309,7 @@ function App() {
               type="checkbox"
               checked={auto}
               onChange={(e) =>
-                save({ ...settings, autoArrange: e.target.checked, pages: e.target.checked ? pages.map(pack) : pages })
+                save({ ...settings, autoArrange: e.target.checked, pages: withHidden(e.target.checked ? pages.map(pack) : pages) })
               }
             />
           </label>
@@ -317,7 +322,7 @@ function App() {
               save({ ...settings, pages: null, autoArrange: true }); // back to the default board, one page
             }}
           >
-            {confirmReset ? "Reset board?" : "Reset"}
+            {confirmReset ? "Reset all?" : "Reset"}
           </button>
           <button title="All pages" onClick={() => setOverview(true)}>
             Pages <Num text={String(current + 1)} />/<Num text={String(pages.length)} />
@@ -336,7 +341,7 @@ function App() {
       ) : view === "modules" ? (
         <ModulesPage settings={settings} onChange={setSettings} />
       ) : view !== "home" ? (
-        <CategoryPage ids={enabled.filter((id) => modules[id].category === view)} />
+        <CategoryPage ids={enabled.filter((id) => modules[id].category === view)} goTo={goTo} />
       ) : enabled.length === 0 ? (
         <div className="welcome">
           <p className="welcome-name">Traywise</p>
@@ -349,7 +354,7 @@ function App() {
           page={current}
           onPage={setPage}
           render={(i) =>
-            pages[i].length === 0 && !editing ? (
+            pages[i].length === 0 ? (
               <div className="welcome">
                 <p className="hint">{pages.length > 1 ? "This page is empty." : "Your home is empty."}</p>
                 <button onClick={() => (setEditing(true), setAdding(true))}>Add tiles</button>
@@ -357,7 +362,7 @@ function App() {
             ) : (
               <Board
                 tiles={pages[i]}
-                open={(id) => startTransition(() => setView(modules[id].category))}
+                open={(id) => startTransition(() => (setView(modules[id].category), setGoTo(id)))}
                 editing={editing}
                 auto={auto}
                 onChange={(board) => setBoard(board, i)}
@@ -367,7 +372,7 @@ function App() {
                 page={i}
                 canAddPage={pages.length < MAX_PAGES}
                 // A new page (`to` is one past the last) goes at the end.
-                onMoveToPage={(id, to) => save({ ...settings, pages: moveToPage([...pages, ...(to === pages.length ? [[]] : [])], id, current, to, auto) })}
+                onMoveToPage={(id, to) => save({ ...settings, pages: withHidden(moveToPage([...pages, ...(to === pages.length ? [[]] : [])], id, current, to, auto)) })}
               />
             )
           }
@@ -394,9 +399,11 @@ function App() {
             const [w, h] = size.split("x").map(Number);
             setBoard(add(tiles, id, w, h, auto));
             setAdding(false);
+            // It may land below what's on screen.
+            requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
           }}
           onClose={() => setAdding(false)}
-          openModules={() => setView("modules")}
+          openModules={() => (setAdding(false), setEditing(false), setView("modules"))}
         />
       )}
       {editHome && changing && tiles.some((t) => t.id === changing) && (
@@ -422,12 +429,21 @@ function App() {
 }
 
 /** A category's tab: the page of each of its modules that's on, one card each. */
-function CategoryPage({ ids }: { ids: ModuleId[] }) {
+function CategoryPage({ ids, goTo }: { ids: ModuleId[]; goTo: ModuleId | null }) {
+  const target = useRef<HTMLElement>(null);
+  // Once the cards above have their data, or they'd push it down again.
+  useEffect(() => {
+    let here = true;
+    settled().then(() => here && target.current?.scrollIntoView({ block: "start" }));
+    return () => {
+      here = false;
+    };
+  }, [goTo]);
   return ids.map((id) => {
     const { name, Panel } = modules[id];
     if (!Panel) return null;
     return (
-      <section key={id}>
+      <section key={id} ref={id === goTo ? target : undefined}>
         <h2>{name}</h2>
         <Guard fallback={<p className="error">{name} couldn't be shown. Restarting Traywise may help.</p>}>
           <Panel />
