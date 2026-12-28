@@ -37,7 +37,7 @@ function report() {
     ];
     if (r.width - cut[0] - cut[2] < 1 || r.height - cut[1] - cut[3] < 1) continue;
     const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    shapes.push({ x: r.left, y: r.top, width: r.width, height: r.height, radius, opacity, lit: el.matches(".tile.on"), cut });
+    shapes.push({ x: r.left, y: r.top, width: r.width, height: r.height, radius, opacity, cut });
   }
   const now = JSON.stringify(shapes);
   if (now === sent) return;

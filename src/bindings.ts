@@ -608,8 +608,6 @@ export type ShapeRect = {
 	height: number | null,
 	radius: number | null,
 	opacity: number | null,
-	/**  Switched on. */
-	lit: boolean,
 	/**  How much is scrolled out of sight at the left, top, right and bottom. */
 	cut: [(number | null), (number | null), (number | null), (number | null)],
 };

@@ -1,3 +1,4 @@
+mod desktop;
 pub mod edge;
 pub mod glass;
 pub mod panel;

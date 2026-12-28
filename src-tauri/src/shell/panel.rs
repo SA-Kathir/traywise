@@ -577,8 +577,6 @@ pub struct ShapeRect {
     height: f64,
     radius: f64,
     opacity: f64,
-    /// Switched on.
-    lit: bool,
     /// How much is scrolled out of sight at the left, top, right and bottom.
     cut: [f64; 4],
 }
@@ -607,7 +605,6 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
                 height: s.height as f32 * scale,
                 radius: s.radius as f32 * scale,
                 opacity: s.opacity as f32,
-                lit: s.lit,
                 cut: s.cut.map(|c| c as f32 * scale),
             })
             .collect();
@@ -646,18 +643,36 @@ fn sync_glass(win: &WebviewWindow) {
             }
             return;
         }
-        let (Ok(hwnd), Ok(size), Ok(scale)) = (w.hwnd(), w.inner_size(), w.scale_factor()) else { return };
-        if glass.is_none() {
-            match Glass::attach(hwnd) {
+        let (Ok(hwnd), Ok(scale)) = (w.hwnd(), w.scale_factor()) else { return };
+        let mut window = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut window) }.is_err() {
+            return;
+        }
+        // The live picture of the desktop comes from functions Windows doesn't document (shell/desktop.rs). If they
+        // ever crash the app, the note left here is still there at the next start, which then does without them.
+        let first = glass.is_none();
+        let trial = w.path().config_dir().ok().map(|d| d.join("Traywise").join("glass.trial"));
+        if first {
+            let note = env!("CARGO_PKG_VERSION");
+            let crashed = trial.as_ref().and_then(|t| std::fs::read_to_string(t).ok()).is_some_and(|t| t == note);
+            if !crashed && let Some(t) = &trial {
+                let _ = std::fs::write(t, note);
+            }
+            match Glass::attach(hwnd, !crashed) {
                 Ok(g) => *glass = Some(g),
                 Err(e) => eprintln!("glass failed: {e}"),
             }
+            if crashed {
+                eprintln!("the live desktop crashed last time: using Windows' blur this time");
+            }
         }
-        let (width, height) = (size.width as f32, size.height as f32);
         if let Some(g) = glass.as_mut()
-            && let Err(e) = g.set_panel((width, height), glass::inset(width, height, (GLASS_PAD * scale) as f32), scale as f32, settings.glass_clear)
+            && let Err(e) = g.set_panel(window, (GLASS_PAD * scale) as f32, scale as f32, settings.glass_clear)
         {
             eprintln!("glass panel failed: {e}");
+        }
+        if first && let Some(t) = &trial {
+            let _ = std::fs::remove_file(t); // still here: no crash
         }
     });
 }
