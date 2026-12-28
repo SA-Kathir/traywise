@@ -18,13 +18,13 @@ use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, EFFECTIVE_POWER_MODE, EFFECTIVE_POWER_MODE_V2, EffectivePowerModeBatterySaver, HPOWERNOTIFY,
-    PowerGetActiveScheme, PowerReadDCValueIndex, PowerRegisterForEffectivePowerModeNotifications, PowerSettingRegisterNotification,
+    PowerGetActiveScheme, PowerReadDCValueIndex, PowerRegisterForEffectivePowerModeNotifications, PowerRegisterSuspendResumeNotification, PowerSettingRegisterNotification,
     PowerSettingUnregisterNotification, PowerUnregisterFromEffectivePowerModeNotifications,
 };
 use windows::Win32::System::SystemServices::{
     GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ENERGY_SAVER_BATTERY_THRESHOLD, GUID_ENERGY_SAVER_SUBGROUP,
 };
-use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_CALLBACK;
+use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC};
 use windows::core::{GUID, w};
 
 use crate::module::{Module, ModuleId};
@@ -121,6 +121,27 @@ pub fn watch_energy_saver() {
             std::thread::sleep(Duration::from_millis(10));
         }
     }
+}
+
+/// Tells Focus and Keep awake when the PC wakes up, for as long as the app runs. Costs nothing meanwhile.
+pub fn watch_wake(app: &AppHandle) {
+    // shortcut: never unregistered; it lives as long as the app does, and so do these two.
+    let app = Box::leak(Box::new(app.clone()));
+    let params = Box::leak(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS { Callback: Some(on_wake), Context: app as *mut AppHandle as *mut c_void }));
+    let recipient = HANDLE(params as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS as *mut c_void);
+    let mut handle = ptr::null_mut();
+    if let Err(e) = unsafe { PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, recipient, &mut handle) }.ok() {
+        eprintln!("power: won't notice the PC waking up: {e}");
+    }
+}
+
+unsafe extern "system" fn on_wake(context: *const c_void, event: u32, _: *const c_void) -> u32 {
+    if event == PBT_APMRESUMEAUTOMATIC {
+        let app = unsafe { &*(context as *const AppHandle) };
+        super::focus::woke(app);
+        super::keep_awake::woke(app);
+    }
+    0
 }
 
 /// What Windows itself last said about Energy saver, or None before it has said anything. The Glass

@@ -127,7 +127,8 @@ enum Msg {
     Set(FocusMode),
     Start { focus: u32, rest: u32 },
     Control(FocusAction),
-    /// Windows says Do not disturb changed (here or anywhere else). A cycle carries on regardless.
+    /// Windows says Do not disturb changed (here or anywhere else), or the PC woke up. A cycle carries on
+    /// regardless; its next wait is worked out anew, so a phase that ran out during sleep ends at once.
     Changed,
     /// The phase ran out by itself.
     Ended,
@@ -476,6 +477,13 @@ fn publish(app: &AppHandle, on: Option<bool>, cycle: Option<Cycle>, works: bool)
         tray::set_focus(app, line, cycle.map(|c| c.paused.is_some()));
         *current = state.clone();
         let _ = FocusChanged(state).emit(app);
+    }
+}
+
+/// The PC woke up: waiting doesn't count the time it slept.
+pub fn woke(app: &AppHandle) {
+    if let Some(shared) = app.try_state::<Shared>() {
+        let _ = send(&shared, Msg::Changed);
     }
 }
 

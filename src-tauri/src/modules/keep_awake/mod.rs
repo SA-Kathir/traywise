@@ -168,9 +168,16 @@ fn send(shared: &Shared, msg: Msg) -> Result<(), String> {
     tx.as_ref().ok_or("keep awake is off")?.send(msg).map_err(|e| e.to_string())
 }
 
-/// Whether Windows is being kept awake right now.
+/// Whether a mode is picked, even one that's waiting (for mains or a dock, say).
 pub fn running(app: &AppHandle) -> bool {
-    app.try_state::<Shared>().is_some_and(|s| s.state.lock().unwrap().active)
+    app.try_state::<Shared>().is_some_and(|s| s.state.lock().unwrap().mode != Mode::Off)
+}
+
+/// The PC woke up: waiting doesn't count the time it slept, so a timer that ran out meanwhile ends now.
+pub fn woke(app: &AppHandle) {
+    if let Some(shared) = app.try_state::<Shared>() {
+        let _ = send(&shared, Msg::PowerChanged);
+    }
 }
 
 /// The latest state. Default (off) while the module is switched off.

@@ -51,8 +51,7 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         publish(&app, &wish, system, battery_low, screen_off_sleeps, external);
 
         // Sleeps until a message arrives or the timer runs out.
-        // shortcut: the timer counts awake time only, so a PC put to sleep by hand runs late
-        // by however long it slept; compare against the wall clock if that ever matters.
+        // (The wait counts awake time only; `woke` sends a message after sleep, so it's worked out anew.)
         let msg = match wish.deadline() {
             Some(end) => rx.recv_timeout(end.saturating_duration_since(Instant::now())).unwrap_or_else(|e| match e {
                 RecvTimeoutError::Timeout => Msg::SetMode(Mode::Off),
