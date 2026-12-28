@@ -357,7 +357,10 @@ pub fn set_settings(
     {
         return Err(e);
     }
-    write(&state.path, &settings).map_err(|e| format!("couldn't save settings: {e}"))?;
+    let unchanged = *state.current.lock().unwrap() == settings;
+    if !unchanged {
+        write(&state.path, &settings).map_err(|e| format!("couldn't save settings: {e}"))?;
+    }
     modules.apply(&settings);
     crate::shell::edge::apply(&app, &settings);
     crate::shell::tray::apply_settings(&app, &settings);
