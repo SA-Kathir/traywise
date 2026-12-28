@@ -1,0 +1,13 @@
+@media (forced-colors: active) {
+  .tile, section, .tray, .segmented, .thumb, button:is(.primary, .add-tiles, .net-row > *, .row > *, .setting > *, .gallery-action), input:not([type="range"]) { border: 1px solid CanvasText; }
+  .tile :is(button), .icon-button, .link-row { border: 0; }
+  :is(.tile, .segmented button, .tabs button, .icon-button, .awake-quick button, .thumb).on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :is(.tile, .segmented button, .tabs button, .awake-quick button).on * { color: inherit; }
+  input[type="checkbox"], input[type="range"], .meter i, .fader-fill, .swatch, .page-dots button { forced-color-adjust: none; }
+  input[type="checkbox"] { background: Canvas; }
+  input[type="checkbox"]:checked { background: Highlight; }
+  .fader-fill, .meter i { background: Highlight; }
+  .colour-pick .on { outline: 2px solid Highlight; }
+  .page-dots button::before { border: 1px solid CanvasText; background: Canvas; }
+  .page-dots button[aria-current]::before { background: Highlight; }
+}

@@ -1,0 +1,1167 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index c0368a6..9485e8c 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -17,7 +17,6 @@ import { UpdateNotice, WhatsNew } from "./shell/UpdateNotice";
+ import "./shell/liquid.css";
+ import "./shell/dot.css";
+ import "./shell/glass.css";
+-import "./shell/glass-widgets.css";
+ import { trackGlassShapes } from "./shell/glassShapes";
+ import "./shell/island.css";
+ import { Pending, settled } from "./shell/useLive";
+@@ -173,7 +172,7 @@ function App() {
+   // html, so the page behind the panel (the scrollbar's strip) gets the same background.
+   const lookClass =
+     settings &&
+-    `look-${settings.look} bg-${settings.preset} accent-${settings.look === "glass" ? settings.glassAccent : settings.accent}${settings.transparent && settings.look === "dot" && !(view === "home" && editing) ? " clear" : ""}${settings.look === "glass" && settings.glassClear ? " glass-clear" : ""}${settings.look === "glass" && settings.glassVivid ? " glass-vivid" : ""}${settings.singleHue ? " flat" : ""}${settings.plainBackground ? " plain" : ""}${view === "home" && editing ? " editing" : ""}`;
++    `look-${settings.look} bg-${settings.preset} accent-${settings.look === "glass" ? settings.glassAccent : settings.accent}${settings.transparent && settings.look === "dot" && !(view === "home" && editing) ? " clear" : ""}${settings.look === "glass" && settings.glassClear ? " glass-clear" : ""}${settings.singleHue ? " flat" : ""}${settings.plainBackground ? " plain" : ""}${view === "home" && editing ? " editing" : ""}`;
+   useEffect(() => {
+     document.documentElement.className = lookClass ?? "";
+   }, [lookClass]);
+diff --git a/src/shell/Settings.tsx b/src/shell/Settings.tsx
+index 83464b7..a24742f 100644
+--- a/src/shell/Settings.tsx
++++ b/src/shell/Settings.tsx
+@@ -121,19 +121,6 @@ export function SettingsPage(props: Props) {
+             />
+           </Row>
+         )}
+-        {settings.look === "glass" && (
+-          <Row label="Style" stacked>
+-            <Pick
+-              label="Style"
+-              options={[
+-                { id: "soft", label: "Soft" },
+-                { id: "vivid", label: "Vivid" },
+-              ]}
+-              value={settings.glassVivid ? "vivid" : "soft"}
+-              onChange={(v) => save({ ...settings, glassVivid: v === "vivid" })}
+-            />
+-          </Row>
+-        )}
+         {settings.look === "glass" && (
+           <Row label="Accent">
+             <div className="colour-pick" role="radiogroup" aria-label="Accent">
+diff --git a/src/shell/glass-widgets.css a/src/shell/glass-widgets.css
+deleted file mode 100644
+index 5a37c8b..0000000
+--- a/src/shell/glass-widgets.css
++++ /dev/null
+@@ -1,254 +0,0 @@
+-/* The Glass look's volume and brightness widgets (src/shell/Dial.tsx, structure in liquid.css): the
+-   1×1 ring and stepper, the 2×2 dial and faders. Kept apart from glass.css. Fills are the accent as
+-   translucent glass with a soft glow; rims light up in the accent on hover, like a selected tile. */
+-
+-/* The arc: a glass track, an accent fill that glows, a white knob (hover only, as in every look). */
+-.look-glass .dial-track {
+-  stroke: rgb(255 255 255 / 0.14);
+-}
+-.look-glass .dial-fill {
+-  stroke: color-mix(in srgb, var(--tw-glass-accent) 85%, transparent);
+-}
+-.look-glass .dial-thumb {
+-  fill: #fff;
+-}
+-.look-glass .dial.off .dial-icon,
+-.look-glass .dial.off .dial-big {
+-  color: var(--tw-glass-text-3);
+-}
+-
+-/* 1×1: the − and + are small glass pills with the lit lip; the value is light text. */
+-.look-glass .dial-step {
+-  border-radius: 8px;
+-  background: rgb(255 255 255 / 0.07);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.45),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.28);
+-}
+-.look-glass .dial-step:hover {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 20%, transparent);
+-  color: var(--tw-glass-accent);
+-}
+-.look-glass .dial-value {
+-  color: var(--tw-glass-text);
+-}
+-
+-/* 2×2 faders: a glass track, the fill is frosted accent glass lit along its top edge, and the main
+-   one is outlined in the accent with a glow. */
+-.look-glass .fader-track {
+-  background: var(--tw-glass-slab-track);
+-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+-}
+-.look-glass .fader-fill {
+-  background: linear-gradient(
+-    180deg,
+-    color-mix(in srgb, var(--tw-glass-accent) 85%, transparent),
+-    color-mix(in srgb, var(--tw-glass-blue) 55%, transparent)
+-  );
+-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tw-glass-accent) 55%, #fff);
+-}
+-/* No outline on the main fader: it was more than the tile needs. */
+-.look-glass .fader.main {
+-  border-color: transparent;
+-}
+-.look-glass .fader-value {
+-  color: var(--tw-glass-text);
+-}
+-
+-/* The analogue clock in lines: fine ticks, solid glass hands, the minute hand lit with the accent. */
+-.look-glass .face-dots {
+-  display: none;
+-}
+-.look-glass .face-lines {
+-  display: inline;
+-}
+-.look-glass .ltick,
+-.look-glass .lmajor,
+-.look-glass .lhand,
+-.look-glass .lminute {
+-  stroke-linecap: round;
+-  fill: none;
+-}
+-.look-glass .ltick {
+-  stroke: rgb(255 255 255 / 0.3);
+-  stroke-width: 1;
+-}
+-.look-glass .lmajor {
+-  stroke: rgb(255 255 255 / 0.75);
+-  stroke-width: 1.8;
+-}
+-.look-glass .lhand {
+-  stroke: rgb(255 255 255 / 0.95);
+-  stroke-width: 3.4;
+-}
+-.look-glass .lminute {
+-  stroke: var(--tw-glass-accent);
+-  stroke-width: 2.4;
+-}
+-.look-glass .lcap {
+-  fill: var(--tw-glass-accent);
+-}
+-
+-/* Battery: a glass cell filled with the accent, glowing; amber when low, orange when critical. */
+-.look-glass .gauge {
+-  fill: none;
+-  color: rgb(255 255 255 / 0.55);
+-}
+-.look-glass .gauge-dots {
+-  display: none;
+-}
+-.look-glass .gauge-bar {
+-  display: inline;
+-  fill: color-mix(in srgb, var(--tw-glass-accent) 85%, transparent);
+-}
+-.look-glass :is(.low, .critical) .gauge-bar {
+-  fill: currentColor;
+-}
+-.look-glass .battery-big .num,
+-.look-glass .battery .num {
+-  font-weight: 300;
+-}
+-
+-/* ---- Keep awake and Focus ------------------------------------------------------------------- */
+-
+-/* Focus has two phase colours: the accent while focusing and a clearly different one for a break
+-   (soft green; blue when the accent is green). */
+-.look-glass {
+-  --pomo-focus: var(--tw-glass-accent);
+-  --pomo-rest: #8fe3c0;
+-  --pomo-rest-deep: #2fc58a;
+-}
+-.look-glass.accent-green {
+-  --pomo-rest: #8ec1ff;
+-  --pomo-rest-deep: #3d8bff;
+-}
+-.look-glass .pomo {
+-  --glow: var(--tw-glass-blue);
+-}
+-.look-glass .pomo.rest {
+-  --glow: var(--pomo-rest-deep);
+-}
+-
+-/* The Keep awake ring and the Focus arc: smooth glass instead of dots. The track is a faint glass
+-   line; the fill is frosted colour with a glow. */
+-.look-glass :is(.awake-ring, .pomo-arc) .dots {
+-  display: none;
+-}
+-.look-glass :is(.awake-ring, .pomo-arc) .smooth {
+-  display: inline;
+-}
+-.look-glass :is(.awake-ring, .pomo-arc) :is(.smooth-track, .smooth-fill) {
+-  fill: none;
+-  stroke-linecap: round;
+-  stroke-width: 5;
+-}
+-.look-glass :is(.awake-ring, .pomo-arc) .smooth-track {
+-  stroke: rgb(255 255 255 / 0.14);
+-}
+-.look-glass .awake-ring .smooth-fill {
+-  stroke: color-mix(in srgb, var(--tw-glass-accent) 85%, transparent);
+-}
+-.look-glass .pomo-arc .smooth-fill {
+-  stroke: color-mix(in srgb, var(--focus) 88%, transparent);
+-}
+-/* Keep awake's quick buttons are glass chips already (plain buttons); the lit one is the accent. */
+-.look-glass .awake-quick button {
+-  border-radius: 10px;
+-}
+-
+-/* Focus's hourglass and rounds: the phase colour, glowing; the sand of a break takes the break colour. */
+-.look-glass .pomo-glass {
+-}
+-.look-glass .pomo-glass .dim {
+-  opacity: 0.7;
+-}
+-.look-glass .pomo-rounds .cur {
+-  background: var(--focus);
+-  
+-}
+-.look-glass .pomo-rounds .done {
+-  background: color-mix(in srgb, var(--focus) 70%, #fff 30%);
+-}
+-.look-glass .pomo-read .num,
+-.look-glass .awake-state .num {
+-  font-weight: 300;
+-}
+-/* Lit (on): the phase colour for the time, so a break reads differently from a focus round. */
+-.look-glass .pomo.on {
+-  color: var(--focus);
+-}
+-/* `html .panel` outranks liquid.css's rules for a filled tile, which paint these in the dark on-accent
+-   colour (invisible on glass). */
+-html .panel.look-glass .pomo.on :is(.pomo-glass, .pomo-arc) {
+-  fill: rgb(255 255 255 / 0.3);
+-}
+-html .panel.look-glass .pomo.on .pomo-glass :is(.sand, .grain, .dim),
+-html .panel.look-glass .pomo.on .lit {
+-  fill: var(--focus);
+-}
+-html .panel.look-glass .pomo.on .pile {
+-  fill: color-mix(in srgb, var(--focus) 60%, transparent);
+-}
+-html .panel.look-glass .pomo.on .pomo-rounds i {
+-  background: rgb(255 255 255 / 0.35);
+-}
+-html .panel.look-glass .pomo.on .pomo-rounds .cur {
+-  background: var(--focus);
+-}
+-html .panel.look-glass .pomo.on .pomo-rounds .done {
+-  background: color-mix(in srgb, var(--focus) 70%, #fff 30%);
+-}
+-.look-glass .awake.on {
+-  color: var(--tw-glass-accent);
+-}
+-/* A break lights the whole tile in the break colour too: rim, glow and body. */
+-.look-glass .tile.pomo.rest.on {
+-  background:
+-    linear-gradient(160deg, color-mix(in srgb, var(--pomo-rest-deep) 15%, transparent), color-mix(in srgb, var(--pomo-rest-deep) 8%, transparent)),
+-    var(--tw-glass-slab);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
+-}
+-
+-/* 1×1 stepper: − and + clear of the round corners, centred in their pills, with room before a two or
+-   three digit value. */
+-.look-glass .dial-row {
+-  inset: auto 9px 10px;
+-}
+-.look-glass .dial-step {
+-  display: grid;
+-  place-items: center;
+-  width: 17px;
+-  height: 17px;
+-  padding: 0;
+-  font-size: 14px;
+-  line-height: 1;
+-  /* The − and + glyphs sit a little above the middle of their line: this brings them to the middle. */
+-  padding-bottom: 3px;
+-  border-radius: 8px;
+-}
+-.look-glass .dial-value {
+-  position: relative;
+-  top: -1px;
+-  font-size: 11px;
+-  white-space: nowrap;
+-}
+-.look-glass .dial:hover .dial-ring {
+-  translate: -50% calc(-50% - 12px);
+-}
+-
+-/* Power mode and other icon-only segments: the glyphs are drawn large for their box, so they get a
+-   smaller size and a bit more room in the pill. */
+-.look-glass .segmented.icons button {
+-  padding: 5px 4px;
+-}
+-.look-glass .segmented.icons button .icon {
+-  font-size: 11.5px;
+-  line-height: 1;
+-}
+-/* Muted: the word is longer than a number, so it is a little smaller to fit between − and +. */
+-.look-glass .dial.off .dial-value {
+-  font-size: 9.5px;
+-}
+diff --git a/src/shell/glass.css b/src/shell/glass.css
+index bb91d0c..bb34b48 100644
+--- a/src/shell/glass.css
++++ b/src/shell/glass.css
+@@ -1,603 +1,347 @@
+-/* The Glass look: frosted glass over a blurred desktop. Windows draws the blur behind the transparent
+-   panel (src-tauri/src/shell/glass.rs); this file paints only what sits on top of it: a thin tint,
+-   lit rims, soft shadows. Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode), and
+-   follow Windows' mode. Tiles can't blur the desktop themselves (the page has nothing behind it),
+-   so they are translucent sheets over the panel's blur. */
++/* The Glass look: clear plates over a blurred desktop. Windows draws the blur behind the transparent page
++   (src-tauri/src/shell/glass.rs); this file paints what sits on it, in three layers:
++
++   1. the frost: one tint over the blur, only as strong as the desktop is bright (--backdrop, 0-1);
++   2. the plates: tiles and cards, white at a low alpha, with one even hairline and a soft shadow;
++   3. what is on or picked: a near-white plate with dark text and the accent in its icon.
++
++   Solid accent is for things to press or switch. Text is always light, in both Windows modes. liquid.css
++   draws most parts from --ink and --accent, so a lit plate only swaps those two. */
+ 
+ .look-glass {
+-  /* The drop shadow every tile, card, bar and pill has: none for now (a transparent one keeps the lists valid). */
+-  --tw-glass-drop: 0 0 0 0 transparent;
+-  /* Panel. A fixed tint, never adapted to the desktop: the app doesn't read it. */
+-  --tw-glass-frost: rgb(14 17 22 / 0.2);
+-  /* The same panel without blur (Energy saver): a frosted grey, nearly solid. */
+-  --tw-glass-frost-solid: rgb(34 38 46 / 0.95);
+-  /* Tile sheets (the translucent fill of a tile, and a lit or active one). */
+-  --tw-glass-slab: rgb(14 17 22 / 0.36);
+-  --tw-glass-slab-on: rgb(255 255 255 / 0.15);
+-  --tw-glass-slab-fill: rgb(255 255 255 / 0.3);
+-  --tw-glass-slab-track: rgb(255 255 255 / 0.14);
+-  /* A recessed well (the tab bar, segmented controls). */
+-  --tw-glass-well: rgb(0 0 0 / 0.22);
+-  /* The one soft accent, and the wash an active tile takes. */
+-  --tw-glass-accent: #8ec1ff;
+-  --tw-glass-accent-wash: rgb(142 193 255 / 0.2);
+-  /* A deeper, more saturated blue for lit glass bodies and rims, so the blue itself pops. */
+-  --tw-glass-blue: #3d8bff;
+-  /* The lit rim: a 1 px gradient edge, bright at the top left and bottom right. */
+-  --tw-glass-rim-0: rgb(255 255 255 / 0.55);
+-  --tw-glass-rim-1: rgb(255 255 255 / 0.1);
+-  --tw-glass-rim-2: rgb(255 255 255 / 0.05);
+-  --tw-glass-rim-3: rgb(255 255 255 / 0.28);
+-  --tw-glass-shadow: rgb(0 0 0 / 0.34);
+-  --tw-glass-text: #f7f8fa;
+-  --tw-glass-text-2: rgb(255 255 255 / 0.78);
+-  --tw-glass-text-3: rgb(255 255 255 / 0.62);
+-  /* The shared variables liquid.css is built on. */
++  --b: var(--backdrop, 0.5);
++  --frost: color-mix(in srgb, var(--dusk) calc(var(--b) * 100%), rgb(12 14 20));
++  --tint: rgb(from var(--frost) r g b / calc(0.06 + var(--b) * 0.84));
++  --plate: color-mix(in srgb, var(--mist) calc(17% - var(--b) * 8%), transparent);
++  --plate-hover: color-mix(in srgb, var(--mist) calc(26% - var(--b) * 10%), transparent);
++  --plate-on: rgb(255 255 255 / calc(0.9 + var(--b) * 0.04));
++  --chip: rgb(var(--ink) / calc(0.17 - var(--b) * 0.1));
++  --chip-hover: rgb(var(--ink) / calc(0.26 - var(--b) * 0.12));
++  --edge: rgb(255 255 255 / 0.13);
++  --well: rgb(10 16 30 / 0.2);
++  /* Small text fades less over a bright desktop. */
++  --soft: calc(0.8 + var(--b) * 0.16);
++  --lift: 0 1px 2px rgb(8 12 24 / 0.12), 0 8px 16px -10px rgb(8 12 24 / 0.5);
++  --mist: color-mix(in srgb, var(--accent) 40%, #fff);
+   --ink: 255 255 255;
+-  --accent: var(--tw-glass-accent);
+-  --on-accent: #0b1626;
++  /* The accent three ways: solid (on white, or under white text), light (on the plates), and the hue the
++     frost takes over a white desktop, which has no colour of its own to show. */
++  --deep: #1762d6;
++  --accent: #b9d6ff;
++  --dusk: #1f3f7d;
++  --on-accent: #0e1626;
+   color-scheme: dark;
+ }
+-
++.look-glass.accent-green { --deep: #0b7a50; --accent: #a8ecce; --dusk: #134c48; }
++.look-glass.accent-amber { --deep: #ad5200; --accent: #ffdb9e; --dusk: #2b3a5e; }
++.look-glass.accent-violet { --deep: #6b43e0; --accent: #d9c9ff; --dusk: #403183; }
++.look-glass.accent-red { --deep: #cf2b2f; --accent: #ffc2bf; --dusk: #4c2d58; }
++.glass-swatch.accent-blue { background: #1762d6; }
++.glass-swatch.accent-green { background: #0b7a50; }
++.glass-swatch.accent-amber { background: #ad5200; }
++.glass-swatch.accent-violet { background: #6b43e0; }
++.glass-swatch.accent-red { background: #cf2b2f; }
++/* Energy saver took the blur away (until the app restarts): the same tint, solid. */
++html[data-solid] .look-glass,
++html.look-glass[data-solid] {
++  --b: 0.8;
++  --tint: color-mix(in srgb, var(--frost) 80%, #fff);
++}
+ 
+ /* ---- The panel ----------------------------------------------------------------------------- */
+ 
+-/* The classes are on html too, so its two pseudo-elements frame the whole window: the tint under
+-   everything, and the lit rim (a 1 px gradient edge, cut out with a mask) over it. The window itself
+-   is transparent; Windows draws the blur behind the tint. 32px matches GLASS_RADIUS in panel.rs. */
+-html.look-glass::before,
+-html.look-glass::after {
++/* The window is 16 px bigger than the panel all round, clear, for its shadow (GLASS_PAD in panel.rs);
++   32 px is GLASS_RADIUS. */
++html.look-glass body {
++  box-sizing: border-box;
++  padding: 16px;
++}
++html.look-glass::before {
+   content: "";
+   position: fixed;
+   inset: 16px;
++  z-index: -1;
+   border-radius: 32px;
+-  pointer-events: none;
++  background: var(--tint);
++  box-shadow:
++    inset 0 0 0 1px var(--edge),
++    0 0 0 0.5px rgb(8 12 24 / 0.3),
++    0 6px 14px -4px rgb(8 12 24 / 0.45);
+ }
+-html.look-glass::before {
+-  z-index: -1;
+-  background: var(--tw-glass-frost);
+-}
+-/* Energy saver took the blur away (until the app restarts): a solid frosted grey instead. */
+-html.look-glass[data-solid]::before {
+-  background: var(--tw-glass-frost-solid);
+-}
+-html.look-glass::after {
+-  z-index: 100;
+-  padding: 1.5px;
+-  /* The same neutral rim the tiles have: light at the top left and bottom right, fading between, over
+-     a thin even edge all round so the outline never disappears into the blur. */
+-  background:
+-    linear-gradient(135deg, var(--tw-glass-rim-0), var(--tw-glass-rim-1) 30%, var(--tw-glass-rim-2) 70%, var(--tw-glass-rim-3)),
+-    linear-gradient(rgb(255 255 255 / 0.18) 0 0);
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+-}
+-.panel.look-glass {
+-  color: var(--tw-glass-text);
+-}
+-.look-glass h1 {
+-  color: var(--tw-glass-text);
+-}
+-.look-glass :is(.hint, .tile-detail, .module-desc, .stat-chip-label) {
+-  color: var(--tw-glass-text-2);
++html.look-glass body::after {
++  display: none;
++}
++.look-glass .scrim {
++  inset: 16px;
++  border-radius: 32px;
++}
++.look-glass :is(.tray, .move-bar) {
++  left: 24px;
++  right: 24px;
+ }
+ 
+-/* ---- Cards and tiles ----------------------------------------------------------------------- */
++/* ---- Plates -------------------------------------------------------------------------------- */
+ 
+-/* A translucent sheet. The lit rim is the same 1 px gradient edge as the panel's (bright only at the
+-   top left and bottom right, fading between), cut out with a mask; no white fill, no glow. */
+ .look-glass :is(section, .tile, .stats) {
+   border: none;
+-  border-radius: 24px;
+-  /* As in the design: a 7% sheet, no blur and no gloss of its own (it sits on the panel's blur), a
+-     soft lift shadow, and the rim below. */
+-  background: var(--tw-glass-slab);
+-  /* The glass lip: a soft, thicker light along the top-left and bottom-right edges only, where light
+-     would catch the thickness of the glass (the references' clear glass), and a faint glow inside. */
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    0 0 16px -6px rgb(255 255 255 / 0.2),
+-    var(--tw-glass-drop);
++  border-radius: 22px;
++  background: linear-gradient(var(--plate) 0 0) var(--under, transparent);
++  box-shadow: inset 0 0 0 1px var(--edge), var(--lift);
+ }
+-.look-glass :is(section, .tile, .stats)::after {
+-  content: "";
+-  position: absolute;
+-  inset: 0;
+-  border-radius: inherit;
+-  padding: 1px;
+-  pointer-events: none;
+-  opacity: 0.9;
+-  background: linear-gradient(
+-    135deg,
+-    var(--tw-glass-rim-0),
+-    var(--tw-glass-rim-1) 30%,
+-    var(--tw-glass-rim-2) 70%,
+-    var(--tw-glass-rim-3)
+-  );
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+-}
+-/* Switched on: the accent as glass, with an accent rim and glyph. */
+-.look-glass :is(.tile.on, .tabs button.on, .segmented button.on) {
+-  /* Lit blue glass, for everything that is switched on or picked: the blue is in the edge, the lip, the
+-     glow and the text; the body is the same dark glass as the rest, with only a trace of blue. */
+-  position: relative;
+-  background:
+-    linear-gradient(
+-      160deg,
+-      color-mix(in srgb, var(--tw-glass-blue) 15%, transparent),
+-      color-mix(in srgb, var(--tw-glass-blue) 8%, transparent)
+-    ),
+-    var(--tw-glass-slab);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
+-  color: color-mix(in srgb, var(--tw-glass-accent) 85%, #fff 15%);
++.look-glass .board {
++  --tile-pad: 12px 15px;
++}
++.look-glass section {
++  padding: 16px 18px;
++}
++.look-glass section > .setting:first-child {
++  padding-top: 0;
++}
++.look-glass :is(.tile, .stats):hover {
++  --plate: var(--plate-hover);
++}
++/* On: a bright plate. Everything in it draws in dark ink, with the deep accent. */
++.look-glass .tile.on {
++  --ink: 16 23 38;
++  --soft: 0.72;
++  --edge: transparent;
++  --plate: var(--plate-on);
++  --accent: var(--deep);
++  --on-accent: var(--deep);
++  --chip: rgb(var(--ink) / 0.1);
++  --chip-hover: rgb(var(--ink) / 0.18);
++  color: rgb(var(--ink));
++}
++.look-glass .tile.on:hover {
++  --plate: #fff;
+ }
+-/* No accent rim: a lit tile keeps the neutral rim every tile has; the tint carries the colour. */
++.look-glass .tile.on .tile-icon {
++  color: var(--accent);
++}
++/* Second-line text. */
++.look-glass :is(h2, .hint, .tile-detail, .module-desc, .setting-desc, .setting-value, .module-idle, .stat-chip-label, .reading-sub, .stat-more, .clock-over, .media-app, .media-times, .mixer-output, .gallery-note, .info),
+ .look-glass .tile.on .tile-detail {
+-  color: color-mix(in srgb, var(--tw-glass-accent) 80%, transparent);
++  color: rgb(var(--ink) / var(--soft));
++}
++.look-glass :focus-visible {
++  outline: 2px solid rgb(var(--ink));
++  outline-offset: 2px;
++}
++.look-glass :is(.tile-main, .tile-title, .clock-main):focus-visible {
++  outline-offset: -4px;
++}
++
++/* A page that scrolls fades out at the bottom instead of being cut across. */
++.look-glass:not(.glass-clear) .scroll:not(:has(.pages)) {
++  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+ }
+ 
+ /* ---- Controls ------------------------------------------------------------------------------ */
+ 
+-/* Buttons: small pieces of glass, like a tile: a faint sheet and a light lip at the top left and
+-   bottom right. :where keeps this at plain `button` strength, so the tiles' own parts (titles, rows,
+-   the arrow) that are buttons too keep their transparent look. */
++/* :where keeps this as weak as liquid.css's own `button`, so a tile's plain buttons stay plain. */
+ :where(.look-glass) button {
+   border: none;
+-  border-radius: 12px;
+-  background: rgb(255 255 255 / 0.07);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.45),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.28),
+-    inset 0 0 0 1px rgb(255 255 255 / 0.06);
++  border-radius: 999px;
++  background: var(--chip);
++  box-shadow: none;
+ }
+ :where(.look-glass) button:hover {
+-  background: rgb(255 255 255 / 0.13);
++  background: var(--chip-hover);
+ }
+-:where(.look-glass) button:active {
+-  background: rgb(255 255 255 / 0.04);
++.look-glass .icon-button {
++  display: grid;
++  place-items: center;
++  width: 32px;
++  height: 32px;
++  padding: 0;
++}
++.look-glass :is(button.primary, .gallery-action, .gallery-action:hover:not(:disabled)) {
++  background: var(--deep);
++  color: #fff;
+ }
+-/* The tab bar and segmented controls sit in a recessed well; their buttons are flat until picked. */
+-.look-glass :is(.tabs, .segmented) {
+-  background: var(--tw-glass-well);
+-  box-shadow: inset 0 0 0 1px var(--tw-glass-rim-2);
++.look-glass button.primary:hover {
++  background: color-mix(in srgb, var(--deep) 86%, #fff);
+ }
+-.look-glass :is(.tabs, .segmented) button:not(.on) {
+-  background: transparent;
++/* A sunken track; the picked one is a small bright plate, like a tile that is on. */
++.look-glass :is(.tabs, .segmented:not(.project-grid)) {
++  border-radius: 20px;
++  background: var(--well);
+   box-shadow: none;
+ }
+-.look-glass :is(.tabs, .segmented) button:not(.on):hover {
+-  background: transparent;
++.look-glass :is(.tabs, .segmented, .colour-pick, .awake-quick) button.on,
++.look-glass .icon-button.on {
++  background: var(--plate-on);
++  box-shadow: 0 1px 3px rgb(8 12 24 / 0.25);
++  color: var(--deep);
+ }
+-.look-glass .icon-button {
+-  border-radius: 50%;
++.look-glass .tile.on button.on {
++  background: var(--deep);
++  color: #fff;
+ }
+-/* The main button of a card (Connect, Start): lit like a selected tile, with a glow. */
+-.look-glass button.primary {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 14%, transparent);
+-  color: var(--tw-glass-accent);
+-  box-shadow:
+-    inset 2px 2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 55%, #fff),
+-    inset -2px -2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 85%, #fff 15%),
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 35%, transparent);
++.look-glass .segmented.vertical {
++  border-radius: 16px;
+ }
+-.look-glass button.primary:hover {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 24%, transparent);
++.look-glass :is(.segmented.vertical, .project-grid) button {
++  border-radius: 13px;
+ }
+ 
+-/* Sliders: a thin track, filled with the accent as frosted glass, a white knob that glows. */
++/* Levels: a light fill on a faint track, in every widget. */
+ .look-glass input[type="range"]::-webkit-slider-runnable-track {
+-  background: linear-gradient(
+-    to right,
+-    color-mix(in srgb, var(--tw-glass-accent) 80%, transparent) var(--fill, 0%),
+-    var(--tw-glass-slab-track) var(--fill, 0%)
+-  );
+-}
+-.look-glass input[type="range"]::-webkit-slider-thumb,
+-.look-glass input[type="range"]:hover::-webkit-slider-thumb {
+-  background: #fff;
+-  box-shadow:
+-    0 1px 3px rgb(0 0 0 / 0.4);
++  height: 6px;
++  border-radius: 3px;
++  background: linear-gradient(to right, rgb(var(--ink)) var(--fill, 0%), rgb(var(--ink) / 0.24) var(--fill, 0%));
+ }
+-
+-/* Switches: dark glass when off; lit accent glass when on, with a glow; a white knob. */
+-.look-glass input[type="checkbox"] {
+-  background: var(--tw-glass-well);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.18);
+-}
+-.look-glass input[type="checkbox"]::before {
++.look-glass input[type="range"]::-webkit-slider-thumb {
++  margin-top: -6px;
+   background: #fff;
+ }
+-.look-glass input[type="checkbox"]:checked {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 38%, transparent);
+-  box-shadow:
+-    inset 2px 2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 55%, #fff),
+-    inset -2px -2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 85%, #fff 15%),
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 45%, transparent);
++.look-glass :is(input[type="checkbox"], .tile-switch) {
++  background: rgb(var(--ink) / 0.24);
++  box-shadow: none;
+ }
+-.look-glass input[type="checkbox"]:checked::before {
++.look-glass :is(input[type="checkbox"], .tile-switch, .tile-switch.on)::before {
+   background: #fff;
+ }
+-
+-/* ---- Legibility on a bright desktop ------------------------------------------------------- */
+-
+-/* The header sits on the lightly tinted panel, not on a tile: a soft shadow keeps its text readable
+-   over white. */
+-.look-glass .panel > header h1,
+-.look-glass h1 {
+-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
++.look-glass :is(input[type="checkbox"]:checked, .tile-switch.on) {
++  background: var(--deep);
+ }
+ 
+-/* ---- Accent colours ------------------------------------------------------------------------ */
+-
+-/* The accent is its own choice for this look (Settings › Appearance). --tw-glass-accent is the soft
+-   colour for text and rims, --tw-glass-blue the deeper one for lit glass (the names are from when blue
+-   was the only one). */
+-.look-glass.accent-green { --tw-glass-accent: #8fe3c0; --tw-glass-blue: #2fc58a; --tw-glass-accent-wash: rgb(143 227 192 / 0.2); }
+-.look-glass.accent-amber { --tw-glass-accent: #f6cf8b; --tw-glass-blue: #f2a33a; --tw-glass-accent-wash: rgb(246 207 139 / 0.2); }
+-.look-glass.accent-violet { --tw-glass-accent: #c3a7ff; --tw-glass-blue: #8a63ff; --tw-glass-accent-wash: rgb(195 167 255 / 0.2); }
+-.look-glass.accent-red { --tw-glass-accent: #ff9a9a; --tw-glass-blue: #f0524f; --tw-glass-accent-wash: rgb(255 154 154 / 0.2); }
+-/* Settings' round swatches show the soft colour. */
+-.glass-swatch.accent-blue { background: #8ec1ff; }
+-.glass-swatch.accent-green { background: #8fe3c0; }
+-.glass-swatch.accent-amber { background: #f6cf8b; }
+-.glass-swatch.accent-violet { background: #c3a7ff; }
+-.glass-swatch.accent-red { background: #ff9a9a; }
++/* ---- Widgets ------------------------------------------------------------------------------- */
+ 
+-/* ---- Add tiles and the gallery ------------------------------------------------------------- */
+-
+-/* The Add tiles tray floats over the board: it blurs the tiles under it (they are page content, so
+-   this one the page can do) and is darker, so a sheet never sits half-seen on another. */
+-.look-glass .tray {
+-  background: rgb(14 17 22 / 0.78);
+-  backdrop-filter: blur(22px) saturate(1.2);
++.look-glass :is(.dial-track, .smooth-track) {
++  stroke-linecap: round;
++  stroke: rgb(var(--ink) / 0.22);
+ }
+-/* The gallery: the live tile sits in a recessed well, "Current" is a lit chip, and the pick button is
+-   lit like a primary button. */
+-.look-glass .gallery-stage {
+-  border-radius: 18px;
+-  background: var(--tw-glass-well);
+-  box-shadow: inset 0 0 0 1px var(--tw-glass-rim-2);
++.look-glass .dial-fill {
++  stroke: rgb(var(--ink));
+ }
+-.look-glass .gallery-current {
+-  color: var(--tw-glass-accent);
+-  background: color-mix(in srgb, var(--tw-glass-blue) 14%, transparent);
+-  border: none;
+-  box-shadow:
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 55%, transparent);
++.look-glass .fader {
++  width: 36px;
+ }
+-.look-glass .gallery-dots i.on {
+-  background: var(--tw-glass-accent);
+-  
++.look-glass .fader.main {
++  border-color: transparent;
+ }
+-.look-glass .gallery-action {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 14%, transparent);
+-  color: var(--tw-glass-accent);
+-  box-shadow:
+-    inset 2px 2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 55%, #fff),
+-    inset -2px -2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 85%, #fff 15%),
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 35%, transparent);
++.look-glass .fader-track {
++  width: 30px;
++  border-radius: 11px;
++  background: rgb(var(--ink) / 0.2);
+ }
+-.look-glass .gallery-action:hover:not(:disabled) {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 24%, transparent);
++.look-glass .fader-fill {
++  background: rgb(var(--ink));
++}
++.look-glass .graph polyline {
++  stroke: rgb(var(--ink) / 0.9);
+ }
+ 
+-/* ---- Hover ---------------------------------------------------------------------------------- */
+-
+-/* A tile's whole-area buttons (the title, the arrow, the main button) show no box when hovered; the tile
+-   itself says it can be clicked, below. */
+-.look-glass :is(.tile-main, .tile-title, .tile-more, .clock-main, .media-text, .vol-icon, .awake-main, .pomo-main, .dial-ring, .dial-center, .fader-icon):hover {
+-  background: transparent;
++/* Lines and bars instead of the dots the other looks draw. */
++.look-glass :is(.face-dots, .gauge-dots, .dots) {
++  display: none;
+ }
+-.look-glass .tile-more:hover {
+-  color: var(--tw-glass-accent);
++.look-glass :is(.face-lines, .gauge-bar, .smooth) {
++  display: inline;
+ }
+-/* Hovering any tile lights its rim in the accent with a soft glow, whatever state it is in. */
+-.look-glass .tile:hover:not(.on) {
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
+-}
+-.look-glass .tile:hover::after {
+-  opacity: 1;
+-  padding: 1.5px;
+-  background: linear-gradient(
+-    135deg,
+-    var(--tw-glass-accent),
+-    color-mix(in srgb, var(--tw-glass-accent) 55%, transparent) 35%,
+-    color-mix(in srgb, var(--tw-glass-accent) 50%, transparent) 70%,
+-    var(--tw-glass-accent)
+-  );
++.look-glass :is(.face-lines line, .smooth *) {
++  fill: none;
++  stroke-linecap: round;
+ }
+-
+-/* ---- The rest of the sweep ---------------------------------------------------------------- */
+-
+-/* The 2×2 tiles' own switch: the same glass switch as the others. */
+-.look-glass .tile-switch {
+-  background: var(--tw-glass-well);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.18);
++.look-glass .ltick {
++  stroke: rgb(var(--ink) / 0.35);
+ }
+-.look-glass .tile-switch::before,
+-.look-glass .tile-switch.on::before {
+-  background: #fff;
++.look-glass .lmajor {
++  stroke: rgb(var(--ink) / 0.85);
++  stroke-width: 1.8;
+ }
+-.look-glass .tile-switch.on {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 38%, transparent);
+-  box-shadow:
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 45%, transparent);
++.look-glass .lhand {
++  stroke: rgb(var(--ink));
++  stroke-width: 4;
+ }
+-/* Edit mode: the dashed outline and the badges are glass too, not solid accent. */
+-.look-glass .board.editing .board-tile {
+-  border-radius: 24px;
+-  outline-color: color-mix(in srgb, var(--tw-glass-accent) 45%, transparent);
++.look-glass .lminute {
++  stroke: var(--accent);
++  stroke-width: 2.6;
+ }
+-.look-glass .board-slot.dragging .board-tile,
+-.look-glass .board.editing .board-slot:focus-visible .board-tile {
+-  outline-color: var(--tw-glass-accent);
++.look-glass .lcap {
++  fill: var(--accent);
+ }
+-.look-glass .board .tile-badge,
+-.look-glass .panel .page-remove {
+-  background: color-mix(in srgb, var(--tw-glass-blue) 35%, rgb(14 17 22 / 0.8));
+-  color: var(--tw-glass-accent);
+-  box-shadow:
+-    inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent);
++.look-glass .gauge {
++  fill: none;
++}
++.look-glass .gauge-bar {
++  fill: rgb(var(--ink));
++}
++.look-glass :is(.low, .critical) .gauge-bar {
++  fill: currentColor;
+ }
+ 
+-/* ---- Room for the round corners ----------------------------------------------------------- */
+-
+-/* The tiles' corners are rounder (24 px) than the padding was drawn for, so names and the arrow sat
+-   too close to the curve. A little more room on the left and top. */
+-.look-glass .board {
+-  --tile-pad: 12px 16px;
++/* Focus: room between the time and the buttons. */
++.look-glass .pomo {
++  padding-block: 10px;
+ }
+-.look-glass .tile-more {
+-  top: 9px;
+-  right: 10px;
++.look-glass .pomo.arc.size-2x2 .pomo-read {
++  bottom: 5px;
+ }
+-.look-glass :is(section, .stats) {
+-  padding: 16px 18px;
++.look-glass .pomo.arc.size-2x2 .pomo-read .num {
++  font-size: 26px;
+ }
+ 
+-/* ---- The window's margin, the panel's shadow and a defined edge --------------------------------- */
+-
+-/* The window is 16 px bigger than the panel all round (GLASS_PAD in panel.rs), clear, for the panel's
+-   shadow. Everything lives inside that margin. */
+-html.look-glass body {
+-  box-sizing: border-box;
+-  padding: 16px;
++/* Keep awake and Focus. A break has its own colour. */
++.look-glass .smooth * {
++  stroke-width: 6;
+ }
+-/* The same shadow the tiles have, round the whole panel; and a dark outline and soft inner shadow on
+-   its own edge, so it stays defined against any desktop. */
+-html.look-glass::before {
+-  box-shadow:
+-    0 8px 18px -6px rgb(0 0 0 / 0.6),
+-    0 2px 5px rgb(0 0 0 / 0.3);
++.look-glass .smooth-fill {
++  stroke: var(--focus, var(--accent));
+ }
+-html.look-glass::after {
+-  inset: 17.5px;
+-  border-radius: 30.5px;
++.look-glass .pomo.on {
++  --restful: #0b7a50;
+ }
+-/* Tiles, the tab bar and the round buttons at the top lift off the panel with deeper shadows. */
+-.look-glass :is(section, .tile, .stats) {
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
++.look-glass.accent-green .pomo.on {
++  --restful: #1762d6;
+ }
+-.look-glass .tabs {
+-  position: relative;
+-  box-shadow:
+-    inset 0 0 0 1px var(--tw-glass-rim-2),
+-    var(--tw-glass-drop);
++.look-glass .pomo.rest.on :is(.tile-icon, .pomo-rounds) {
++  --on-accent: var(--focus);
++  color: var(--focus);
+ }
+-.look-glass .icon-button {
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.45),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.28),
+-    0 6px 12px -4px rgb(0 0 0 / 0.55),
+-    0 1px 3px rgb(0 0 0 / 0.3);
++
++/* ---- Edit mode and the Add tiles tray ------------------------------------------------------- */
++
++.look-glass .board.editing .board-tile {
++  border-radius: 22px;
+ }
+-/* The Add tiles tray and its dimmer sit inside the panel, not the margin. */
+-.look-glass .scrim {
+-  inset: 16px;
+-  border-radius: 32px;
++.look-glass :is(.board .tile-badge, .page-remove) {
++  background: #fff;
++  color: rgb(16 23 38);
+ }
++/* It floats over tiles, which are part of the page, so this one blur is the page's own. */
+ .look-glass .tray {
+-  left: 24px;
+-  right: 24px;
+   bottom: 24px;
++  background: rgb(from var(--frost) r g b / 0.82);
++  backdrop-filter: blur(24px);
++}
++.look-glass .gallery-stage {
++  border-radius: 16px;
++  background: var(--well);
+ }
+ 
+-/* ---- Clear variant: no panel, only glass floating over the desktop ------------------------------- */
++/* ---- Clear: no panel, only plates over the desktop --------------------------------------------- */
+ 
+-/* No tint, no outline and no shadow for the panel itself; the tiles carry the look, a little darker
+-   (and darker still over a bright desktop, from the one brightness sample) so they stay readable
+-   without a blur behind them. */
+-html.look-glass.glass-clear::before,
+-html.look-glass.glass-clear::after {
++/* Rust blurs what is under each piece (glassShapes.ts), so each takes the frost with it. */
++html.look-glass.glass-clear::before {
+   display: none;
+ }
+ .look-glass.glass-clear {
+-  --tw-glass-slab: rgb(14 17 22 / calc(0.5 + var(--backdrop, 0) * 0.3));
++  --under: var(--tint);
+ }
+-/* The name of the app and the buttons share one big pill, like the tab bar below it. */
+-.glass-clear.panel > header {
+-  position: relative;
+-  padding: 5px 6px 5px 18px;
++.look-glass.glass-clear :is(header, .tabs, .page-dots) {
+   border-radius: 999px;
+-  background: var(--tw-glass-slab);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
+-}
+-.glass-clear.panel > header::after {
+-  content: "";
+-  position: absolute;
+-  inset: 0;
+-  border-radius: inherit;
+-  padding: 1px;
+-  pointer-events: none;
+-  opacity: 0.9;
+-  background: linear-gradient(
+-    135deg,
+-    var(--tw-glass-rim-0),
+-    var(--tw-glass-rim-1) 30%,
+-    var(--tw-glass-rim-2) 70%,
+-    var(--tw-glass-rim-3)
+-  );
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+-}
+-.glass-clear.panel > header .icon-button {
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.45),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.28);
+-}
+-.glass-clear.panel .tabs {
+-  background: var(--tw-glass-slab);
+-}
+-/* The tray's dimmer has nothing to dim in a clear window. */
+-.look-glass.glass-clear .scrim {
+-  background: transparent;
++  background: linear-gradient(var(--plate) 0 0) var(--tint);
++  box-shadow: inset 0 0 0 1px var(--edge), var(--lift);
+ }
+-
+-/* ---- The accent edge and the page dots -------------------------------------------------------- */
+-
+-/* liquid.css draws an accent glow along the top and bottom of the window for the other looks. Here the
+-   window has a clear margin round the panel, so it floated in the margin: Glass has its own rim. */
+-html.look-glass body::after {
+-  display: none;
++.glass-clear header {
++  padding: 5px 6px 5px 18px;
+ }
+-/* The page dots sit in a small glass pill, so they don't float over nothing. */
+-.look-glass .page-dots {
+-  position: relative;
++.glass-clear .page-dots {
+   align-self: center;
+-  width: fit-content;
+   padding: 3px 12px;
+-  border-radius: 999px;
+-  background: var(--tw-glass-slab);
+-  box-shadow:
+-    inset 1.5px 1.5px 3px -1.5px rgb(255 255 255 / 0.5),
+-    inset -1.5px -1.5px 3px -1.5px rgb(255 255 255 / 0.3),
+-    var(--tw-glass-drop);
+-}
+-.look-glass .page-dots::after {
+-  content: "";
+-  position: absolute;
+-  inset: 0;
+-  border-radius: inherit;
+-  padding: 1px;
+-  pointer-events: none;
+-  opacity: 0.9;
+-  background: linear-gradient(135deg, var(--tw-glass-rim-0), var(--tw-glass-rim-1) 30%, var(--tw-glass-rim-2) 70%, var(--tw-glass-rim-3));
+-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+ }
+-
+-/* ---- Vivid: the brighter style ------------------------------------------------------------------ */
+-
+-/* Soft (the default) has no shadow under the tiles, no accent rim and a gentle tint on lit ones. Vivid is
+-   the look from before the design's thin edge: a deep drop shadow under every tile, and lit tiles with a
+-   2 px accent rim, hottest at the two corners, a blue lip and a light tint. Hover is the same full accent ring as in Soft. */
+-.look-glass.glass-vivid {
+-  --tw-glass-drop: 0 12px 24px -6px rgb(0 0 0 / 0.6), 0 2px 5px rgb(0 0 0 / 0.3);
+-}
+-.glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on) {
+-  background:
+-    linear-gradient(
+-      160deg,
+-      color-mix(in srgb, var(--tw-glass-blue) 9%, transparent),
+-      color-mix(in srgb, var(--tw-glass-blue) 3%, transparent)
+-    ),
+-    var(--tw-glass-slab);
+-  box-shadow:
+-    inset 2px 2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 55%, #fff),
+-    inset -2px -2px 4px -2px color-mix(in srgb, var(--tw-glass-blue) 85%, #fff 15%),
+-    inset 0 0 22px -6px color-mix(in srgb, var(--tw-glass-blue) 18%, transparent),
+-    0 6px 18px rgb(0 0 0 / 0.16);
+-}
+-.glass-vivid :is(.tile.on, .tabs button.on, .segmented button.on)::after {
+-  content: "";
+-  position: absolute;
+-  inset: 0;
+-  border-radius: inherit;
+-  pointer-events: none;
+-  opacity: 1;
+-  padding: 2px;
+-  background: linear-gradient(
+-    135deg,
+-    color-mix(in srgb, var(--tw-glass-accent) 70%, #fff),
+-    color-mix(in srgb, var(--tw-glass-blue) 55%, transparent) 20%,
+-    color-mix(in srgb, var(--tw-glass-blue) 22%, transparent) 50%,
+-    color-mix(in srgb, var(--tw-glass-blue) 55%, transparent) 80%,
+-    color-mix(in srgb, var(--tw-glass-accent) 70%, #fff)
+-  );
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+-}
+-.glass-vivid .tile.pomo.rest.on {
+-  background:
+-    linear-gradient(160deg, color-mix(in srgb, var(--pomo-rest-deep) 22%, transparent), color-mix(in srgb, var(--pomo-rest-deep) 8%, transparent)),
+-    var(--tw-glass-slab);
+-}
+-.glass-vivid .tile.pomo.rest.on::after {
+-  background: linear-gradient(
+-    135deg,
+-    color-mix(in srgb, var(--pomo-rest) 70%, #fff),
+-    color-mix(in srgb, var(--pomo-rest-deep) 55%, transparent) 20%,
+-    color-mix(in srgb, var(--pomo-rest-deep) 22%, transparent) 50%,
+-    color-mix(in srgb, var(--pomo-rest-deep) 55%, transparent) 80%,
+-    color-mix(in srgb, var(--pomo-rest) 70%, #fff)
+-  );
+-}
+-
+-/* ---- Hover on the tab bar --------------------------------------------------------------------- */
+-
+-/* A tab lights with the accent ring when hovered, like a tile, instead of a dimming fill that is hard to
+-   see over a dark desktop. */
+-.look-glass .tabs button {
+-  position: relative;
+-}
+-.look-glass .tabs button:hover::after {
+-  content: "";
+-  position: absolute;
+-  inset: 0;
+-  border-radius: inherit;
+-  padding: 1.5px;
+-  pointer-events: none;
+-  background: linear-gradient(
+-    135deg,
+-    var(--tw-glass-accent),
+-    color-mix(in srgb, var(--tw-glass-accent) 55%, transparent) 35%,
+-    color-mix(in srgb, var(--tw-glass-accent) 50%, transparent) 70%,
+-    var(--tw-glass-accent)
+-  );
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
++.glass-clear .scrim {
++  background: none;
+ }
