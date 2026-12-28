@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
-use crate::module::{ModuleId, Modules};
+use crate::module::{ModuleId, Modules, refused};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -359,7 +359,10 @@ pub fn set_settings(
     }
     let unchanged = *state.current.lock().unwrap() == settings;
     if !unchanged {
-        write(&state.path, &settings).map_err(|e| format!("couldn't save settings: {e}"))?;
+        write(&state.path, &settings).map_err(|e| {
+            eprintln!("couldn't save settings: {e}");
+            "Couldn't save your settings, so the last change was undone."
+        })?;
     }
     modules.apply(&settings);
     crate::shell::edge::apply(&app, &settings);
@@ -383,14 +386,14 @@ pub fn set_settings(
 #[tauri::command]
 #[specta::specta]
 pub fn get_autostart(app: AppHandle) -> Result<bool, String> {
-    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+    app.autolaunch().is_enabled().map_err(|e| refused("start with Windows", e))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     let autolaunch = app.autolaunch();
-    if enabled { autolaunch.enable() } else { autolaunch.disable() }.map_err(|e| e.to_string())
+    if enabled { autolaunch.enable() } else { autolaunch.disable() }.map_err(|e| refused("start with Windows", e))
 }
 
 #[cfg(test)]

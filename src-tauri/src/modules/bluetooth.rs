@@ -24,7 +24,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, STGM_READ};
 use windows::core::{GUID, HSTRING, Interface, Result};
 
 use crate::audio;
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::radios::{blocking, mta, radio_on, set_radio};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, specta::Type)]
@@ -203,7 +203,7 @@ pub async fn bluetooth_connect(app: AppHandle, id: String, connect: bool) -> std
         let result = match connect_audio(&id, connect) {
             Ok(true) => Ok(()),
             Ok(false) => Err("Windows didn't take the request; try Bluetooth settings".into()),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(refused("bluetooth", e)),
         };
         // The driver answers at once but connecting takes a moment: report what Windows says then.
         std::thread::sleep(std::time::Duration::from_secs(2));

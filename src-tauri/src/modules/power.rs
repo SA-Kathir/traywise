@@ -26,7 +26,7 @@ use windows::Win32::System::SystemServices::{
 use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC};
 use windows::core::{GUID, w};
 
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::modules::system_monitor::{Battery, battery};
 
 /// The three choices in Settings › Power & battery › Power mode.
@@ -319,7 +319,7 @@ pub fn power_set_mode(app: AppHandle, mode: PowerMode) -> Result<(), String> {
             publish(&app);
             Ok(())
         }
-        e => Err(format!("Windows didn't change the power mode (error {e})")),
+        e => Err(refused("power mode", e)),
     }
 }
 

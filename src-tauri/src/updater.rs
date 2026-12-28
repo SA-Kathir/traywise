@@ -2,7 +2,8 @@
 //! Checks at startup, then when the panel closes if a day has passed: no timers, nothing while idle.
 //! Settings has a button to check at once. Nothing installs without the user clicking Install.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, State};
@@ -78,7 +79,10 @@ async fn look(app: &AppHandle) -> tauri_plugin_updater::Result<Option<String>> {
 #[tauri::command]
 #[specta::specta]
 pub async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
-    let found = look(&app).await.map_err(|e| e.to_string())?;
+    let found = look(&app).await.map_err(|e| {
+        eprintln!("update check failed: {e}");
+        "Couldn't reach GitHub"
+    })?;
     *app.state::<UpdateState>().last_check.lock().unwrap() = Some(Instant::now());
     Ok(found)
 }
@@ -113,6 +117,8 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
     let _ = UpdateProgress(0).emit(&app);
     let done = app.clone();
     let stayed = app.clone();
+    let downloaded = Arc::new(AtomicBool::new(false));
+    let finished = downloaded.clone();
     update
         .download_and_install(
             move |chunk, total| {
@@ -124,6 +130,7 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
                 }
             },
             move || {
+                finished.store(true, Ordering::Relaxed);
                 let _ = UpdateProgress(100).emit(&done);
             },
         )
@@ -141,6 +148,11 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
                     panel::open(&app);
                 }
             });
-            e.to_string()
+            eprintln!("update failed: {e}");
+            if downloaded.load(Ordering::Relaxed) {
+                "Windows couldn't start the installer. You can get the update from GitHub instead.".into()
+            } else {
+                "Couldn't download the update. Check your connection and try again.".into()
+            }
         })
 }

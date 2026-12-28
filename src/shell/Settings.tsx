@@ -257,7 +257,8 @@ export function SettingsPage(props: Props) {
           <ShortcutPicker keys={settings.panelShortcut} onChange={(panelShortcut) => save({ ...settings, panelShortcut })} />
         </Row>
         {!shortcutWorks && <p className="error">{settings.panelShortcut} is already used by another app: pick other keys.</p>}
-        <Row label="Mute microphones" desc={audioOn ? "Mutes or unmutes every mic" : "Turn on Audio devices"}>
+        {open === "shortcuts" && error && <p className="error">{error}</p>}
+        <Row label="Mute microphones" desc={audioOn ? "Or middle-click the tray icon" : "Turn on Audio devices"}>
           <ShortcutPicker
             keys={settings.micShortcut}
             disabled={!audioOn}
@@ -285,7 +286,7 @@ export function SettingsPage(props: Props) {
         <CheckNow />
       </Collapsible>
 
-      {error && <p className="error">{error}</p>}
+      {error && open !== "shortcuts" && <p className="error">{error}</p>}
     </>
   );
 }

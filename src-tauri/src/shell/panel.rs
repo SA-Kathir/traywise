@@ -185,7 +185,10 @@ pub fn set_shortcut(app: &AppHandle, keys: &str) -> Result<(), String> {
                 toggle(app);
             }
         })
-        .map_err(|e| format!("couldn't use {keys} to open Traywise: {e}"))?;
+        .map_err(|e| {
+            eprintln!("couldn't use {keys} to open Traywise: {e}");
+            format!("{keys} is already used by another app: pick other keys.")
+        })?;
     if let Some(old) = current.replace(keys.to_owned()) {
         let _ = app.global_shortcut().unregister(old.as_str());
     }

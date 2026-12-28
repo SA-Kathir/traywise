@@ -111,7 +111,7 @@ fn focus_control(app: &AppHandle, action: focus::FocusAction) {
 
 /// Keep awake's choices in the menu; the label is the item's id too.
 const AWAKE_MODES: [(&str, Mode); 4] =
-    [("Off", Mode::Off), ("For 30 minutes", Mode::Minutes(30)), ("For 1 hour", Mode::Minutes(60)), ("Until turned off", Mode::On)];
+    [("Off", Mode::Off), ("For 30 minutes", Mode::Minutes(30)), ("For 1 hour", Mode::Minutes(60)), ("Until you turn it off", Mode::On)];
 
 /// The right-click menu's lines that change while it's up. The menu itself is only made again when a module
 /// is switched on or off or Focus's lengths change: swapping it loses a click made while it's open, and

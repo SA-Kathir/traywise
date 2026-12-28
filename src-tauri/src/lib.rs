@@ -143,9 +143,7 @@ pub fn run() {
             shell::panel::create(app)?;
             shell::edge::apply(app.handle(), &app.state::<settings::SettingsState>().get());
             let keys = app.state::<settings::SettingsState>().get().panel_shortcut;
-            if let Err(e) = shell::panel::set_shortcut(app.handle(), &keys) {
-                eprintln!("{e}");
-            }
+            let _ = shell::panel::set_shortcut(app.handle(), &keys); // (says why itself; Settings shows it)
             #[cfg(feature = "autotest")]
             shell::panel::autotest(app.handle().clone());
             Ok(())

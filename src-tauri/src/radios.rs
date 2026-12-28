@@ -11,6 +11,8 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR, w};
 
+use crate::module::refused;
+
 /// Keeps Windows' shared multithreaded apartment open for the app's lifetime, so any background
 /// thread can make WinRT calls (radios, Wi-Fi, Bluetooth) without setting up and tearing down COM
 /// around each one. Call before them; never on the UI's thread.
@@ -55,10 +57,10 @@ pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), String> {
         }
         let Some(r) = radio(kind)? else { return Ok(Err("no such radio on this PC".into())) };
         let status = r.SetStateAsync(if on { RadioState::On } else { RadioState::Off })?.join()?;
-        Ok(if status == RadioAccessStatus::Allowed { Ok(()) } else { Err(format!("Windows refused ({status:?})")) })
+        Ok(if status == RadioAccessStatus::Allowed { Ok(()) } else { Err(refused("radio", format!("{status:?}"))) })
     };
     mta();
-    set().map_err(|e| e.to_string()).and_then(|r| r)
+    set().map_err(|e| refused("radio", e)).and_then(|r| r)
 }
 
 /// Airplane mode as Windows means it: every radio (Wi-Fi, Bluetooth, mobile) is off. None if this
@@ -104,8 +106,8 @@ pub fn set_airplane_mode(on: bool) -> Result<(), String> {
         for r in radios.iter().filter(|r| on || comes_back(&name(r), &were_on)) {
             let refused = match set(r, if on { RadioState::Off } else { RadioState::On }) {
                 Ok(RadioAccessStatus::Allowed) => continue,
-                Ok(status) => format!("Windows refused ({status:?})"),
-                Err(e) => e.to_string(),
+                Ok(status) => refused("radio", format!("{status:?}")),
+                Err(e) => refused("radio", e),
             };
             result = result.and(Err(refused));
         }
@@ -121,7 +123,7 @@ pub fn set_airplane_mode(on: bool) -> Result<(), String> {
         Ok(result)
     };
     mta();
-    set().map_err(|e| e.to_string()).and_then(|r| r)
+    set().map_err(|e| refused("radio", e)).and_then(|r| r)
 }
 
 /// This PC's first radio of a kind, if it has one.

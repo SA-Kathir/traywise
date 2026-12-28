@@ -22,7 +22,7 @@ use windows::Networking::NetworkOperators::{
     NetworkOperatorTetheringManager, TetheringCapability, TetheringOperationStatus, TetheringOperationalState,
 };
 
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::radios::{airplane_mode, blocking, mta, set_airplane_mode};
 use crate::settings::SettingsState;
 
@@ -155,7 +155,7 @@ pub fn quick_toggles_set_desktop_icons(app: AppHandle, show: bool) -> Result<(),
     let list = desktop_icons().ok_or("couldn't find the desktop")?;
     if unsafe { IsWindowVisible(list) }.as_bool() != show {
         // The desktop's own command, so Windows remembers the choice as if it were picked by hand.
-        let view = unsafe { GetParent(list) }.map_err(|e| e.to_string())?;
+        let view = unsafe { GetParent(list) }.map_err(|e| refused("desktop icons", e))?;
         // (Not for ever: this is the UI's thread, and Explorer may be hung.)
         unsafe { SendMessageTimeoutW(view, WM_COMMAND, WPARAM(TOGGLE_DESKTOP_ICONS), LPARAM(0), SMTO_ABORTIFHUNG, 1000, None) };
     }
@@ -204,17 +204,20 @@ fn set_hotspot(on: bool) -> Result<(), String> {
     let manager = tethering().ok().flatten().ok_or("this PC has no internet connection it can share")?;
     let result = if on { manager.StartTetheringAsync() } else { manager.StopTetheringAsync() }
         .and_then(|op| op.join())
-        .map_err(|e| e.to_string())?;
-    match result.Status().map_err(|e| e.to_string())? {
+        .map_err(|e| refused("hotspot", e))?;
+    match result.Status().map_err(|e| refused("hotspot", e))? {
         TetheringOperationStatus::Success => Ok(()),
-        status => Err(format!("Windows couldn't {} the hotspot ({status:?})", if on { "start" } else { "stop" })),
+        status => {
+            eprintln!("hotspot: {status:?}");
+            Err(format!("Windows couldn't {} it. Try Windows' own settings.", if on { "start" } else { "stop" }))
+        }
     }
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn quick_toggles_lock() -> Result<(), String> {
-    unsafe { LockWorkStation() }.map_err(|e| e.to_string())
+    unsafe { LockWorkStation() }.map_err(|e| refused("lock", e))
 }
 
 /// The desktop's icon list. It lives in Progman, or in a WorkerW window when a wallpaper
@@ -249,5 +252,5 @@ fn dword(key: PCWSTR, name: PCWSTR) -> Option<u32> {
 fn set_dword(key: PCWSTR, name: PCWSTR, value: u32) -> Result<(), String> {
     let status =
         unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_DWORD.0, Some(&value as *const u32 as *const _), 4) };
-    status.ok().map_err(|e| format!("couldn't change the setting: {e}"))
+    status.ok().map_err(|e| refused("setting", e))
 }

@@ -39,6 +39,12 @@ pub enum ModuleId {
     Focus,
 }
 
+/// For a Windows error people will see: its details go to the console, a plain sentence to the panel.
+pub fn refused(what: &str, error: impl std::fmt::Display) -> String {
+    eprintln!("{what}: {error}");
+    "Windows didn't allow the change".into()
+}
+
 pub trait Module: Send {
     fn id(&self) -> ModuleId;
     /// Starts the module's work. Only called when the module is switched on.
