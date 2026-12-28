@@ -1639,6 +1639,10 @@ button.awake-main:hover {
   font-weight: 300;
   line-height: 1;
 }
+/* "11:30" */
+.awake-state.long .num {
+  font-size: 22px;
+}
 .awake .tile-detail {
   font-size: 12px;
 }

@@ -33,7 +33,9 @@ export function Tiles({ size, open }: TileProps) {
   const state = useKeepAwake();
   const now = useNow(state?.endsAt != null);
   if (!state) return null;
-  const left = state.endsAt === null ? null : Math.max(0, state.endsAt - now);
+  const total = typeof state.mode === "object" ? state.mode.minutes * 60000 : null;
+  // (Never more than the timer's length: `now` can be a second old when it starts.)
+  const left = state.endsAt === null ? null : Math.min(total ?? Infinity, Math.max(0, state.endsAt - now));
   const toggle = () => setMode(state.mode === "off" ? "on" : "off");
   if (size !== "2x2") {
     const detail =
@@ -46,7 +48,6 @@ export function Tiles({ size, open }: TileProps) {
       <Tile size={size} icon={state.active ? AWAKE : ASLEEP} label="Keep awake" detail={detail} on={state.mode !== "off"} onToggle={toggle} onOpen={open} />
     );
   }
-  const total = typeof state.mode === "object" ? state.mode.minutes * 60000 : null;
   // The ring: full while on (a timer's share left while timed), empty while off.
   const lit = state.mode === "off" ? 0 : left !== null && total ? Math.ceil((left / total) * RING) : RING;
   // Up to an hour in minutes ("42 min left"), then hours and minutes ("1:30 h left").
@@ -67,7 +68,7 @@ export function Tiles({ size, open }: TileProps) {
       </button>
       <button className="awake-main" onClick={toggle} aria-pressed={state.mode !== "off"} title={state.mode === "off" ? "Keep awake" : "Let it sleep"}>
         <Ring lit={lit} />
-        <span className="awake-state">
+        <span className={big && big[0].length > 4 ? "awake-state long" : "awake-state"}>
           {big ? (
             <>
               <Num text={big[0]} />
@@ -141,7 +142,7 @@ function Controls({ state }: { state: KeepAwakeState }) {
   const left = state.endsAt === null ? null : Math.max(0, state.endsAt - now);
   // While a timer runs, − and + step from the time left; otherwise from the length picked.
   function step(direction: 1 | -1) {
-    const from = left === null ? minutes : left / 60000;
+    const from = left === null ? minutes : Math.ceil(left / 60000); // a minute not yet over still counts
     const next =
       direction === 1 ? (STEPS.find((s) => s > from) ?? STEPS[STEPS.length - 1]) : ([...STEPS].reverse().find((s) => s < from) ?? STEPS[0]);
     setMinutes(next);
