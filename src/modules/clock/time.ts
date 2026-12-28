@@ -12,7 +12,8 @@ export function time(date: Date, zone?: string, locale?: string) {
     .filter((p) => p.type === "hour" || p.type === "minute" || (p.type === "literal" && p.value.trim()))
     .map((p) => p.value)
     .join("");
-  return { digits, period: parts.find((p) => p.type === "dayPeriod")?.value ?? "" };
+  const part = (type: "hour" | "minute") => parts.find((p) => p.type === type)?.value ?? "";
+  return { digits, hours: part("hour"), minutes: part("minute"), period: parts.find((p) => p.type === "dayPeriod")?.value ?? "" };
 }
 
 /** A zone's wall clock at `date`, as if it were UTC, to the minute. */
