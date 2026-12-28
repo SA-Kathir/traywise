@@ -42,6 +42,7 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
     let mut device = Device::open(&enumerator, tx);
     publish(app, &mut device, &mut names, router.as_ref());
 
+    let (mut visible, mut dirty) = (false, false);
     // Sleeps until a message arrives. Bursts (a slider drag, many callbacks) are handled together.
     'serve: while let Ok(first) = rx.recv() {
         let (mut refresh, mut new_device) = (false, false);
@@ -49,6 +50,7 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
             match (msg, device.as_mut()) {
                 (Msg::Stop, _) => break 'serve,
                 (Msg::Refresh, _) => refresh = true,
+                (Msg::Visible(v), _) => visible = v,
                 (Msg::DeviceChanged, _) => new_device = true,
                 (Msg::SetVolume(target, volume), Some(d)) => report(d.set_volume(target, volume)),
                 (Msg::SetMute(target, muted), Some(d)) => report(d.set_mute(target, muted)),
@@ -73,7 +75,10 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
             drop(device.take()); // unregisters from the old devices first
             device = Device::open(&enumerator, tx);
         }
-        if refresh || new_device {
+        dirty |= refresh;
+        // A device change is read even while hidden: it clears apps' routes to an unplugged device.
+        if (visible && dirty) || new_device {
+            dirty = false;
             publish(app, &mut device, &mut names, router.as_ref());
         }
     }
