@@ -76,7 +76,7 @@ Pick one when you first start Traywise, and change it any time in Settings.
 - **Dot** (default): monochrome tiles, dot-matrix numbers and one accent colour, following Windows' light or dark mode.
 - **Tint**: tiles tinted in one of six colours, on a deep shade of the same colour.
 - **Windows**: flat, like Windows 11's own flyouts.
-- **Glass**: liquid glass over your desktop. Every tile is a lens that shows what is behind it and bends it at the edges. Windows draws it, so Traywise never sees your screen. The tab bar moves like liquid. Choose a Vivid or Soft style, and a Blurred or a Clear background.
+- **Glass**: liquid glass over your desktop. Every tile is a lens that shows what is behind it and bends it at the edges, and lifts when you press it. Windows draws it, so Traywise never sees your screen. The tab bar moves like liquid. Choose a Vivid or Soft style, and Blurred or Clear glass.
 
 The written spec is in [docs/design-system.md](docs/design-system.md).
 
