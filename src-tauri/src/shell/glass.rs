@@ -1,11 +1,11 @@
 //! The Glass look's glass.
 //!
-//! Every tile, card and bar is a lens over the desktop, with a wide rim that bends what is behind it, like Apple's
+//! Every tile, card and bar is a lens over the desktop, with a rim that bends what is behind it, like Apple's
 //! liquid glass. Windows' own compositor draws it all from a live picture of the desktop (`desktop.rs`) that Traywise
 //! can place and scale but not read. The page above stays transparent and paints only thin tints, edges and shadows.
-//! - Blurred: the panel is a frosted sheet, and the lenses on it are clearer than it is.
-//! - Clear: there is no panel, only the lenses, bent all the way to their middle so that what is behind them is too
-//!   smeared out to get in the way of the text.
+//! There is no panel behind them. Two kinds of glass, both flat in the middle and bent steeply in a narrow rim:
+//! - Frosted: strongly blurred, under a milky tint (glass.css).
+//! - Clear: nearly sharp.
 //!
 //! How: the picture is blurred once a frame, unseen. Each lens is a stack of thin rings, one inside the other, and each
 //! ring shows that one picture, enlarged so that it shows what is further in the closer it is to the rim. A pressed
@@ -35,7 +35,7 @@ use windows::{
     Win32::{
         Foundation::{E_BOUNDS, E_INVALIDARG, HWND, RECT},
         Graphics::{
-            Direct2D::{CLSID_D2D1GaussianBlur, CLSID_D2D1Saturation},
+            Direct2D::{CLSID_D2D1ColorMatrix, CLSID_D2D1GaussianBlur},
             Dwm::{DWMWINDOWATTRIBUTE, DwmSetWindowAttribute},
         },
         System::WinRT::{
@@ -57,38 +57,45 @@ const USE_HOST_BACKDROP_BRUSH: DWMWINDOWATTRIBUTE = DWMWINDOWATTRIBUTE(17);
 const RINGS: usize = 28;
 /// How much more a pressed tile enlarges what is behind its middle.
 const ZOOM_LIFTED: f32 = 0.16;
-/// The very edge looks at most this far towards a tile's middle, or details there are blown up along the rim.
-const REACH: f32 = 0.55;
-/// The frosted panel's blur and colour, as in `Optics`.
-const FROST: (f32, f32) = (26.0, 1.5);
+/// How far in the very edge looks, in logical pixels, and at most how much of the way to a tile's middle.
+const DEPTH: f32 = 60.0;
+const REACH: f32 = 0.8;
+
+/// What becomes of the light behind the glass (1 is white): black comes out as `lift`, white as `lift + gain`, and the
+/// colours are `colour` times as strong whatever that does to them. Frosted glass evens out light and dark, for the text
+/// on it, and stays colourful.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Tone {
+    lift: f32,
+    gain: f32,
+    colour: f32,
+}
 
 /// What makes a lens, in logical pixels.
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Optics {
-    /// The blur's standard deviation, and how much the colours are strengthened.
+    /// The blur's standard deviation.
     blur: f32,
-    colour: f32,
+    tone: Tone,
     /// How wide the bent rim is, and at most how much of the tile's smaller side.
     rim: f32,
     share: f32,
-    /// How far in the very edge looks.
-    depth: f32,
-    /// How much the middle enlarges.
-    zoom: f32,
 }
 
-const BLURRED: Optics = Optics { blur: 3.0, colour: 1.35, rim: 30.0, share: 0.42, depth: 60.0, zoom: 1.1 };
-const CLEAR: Optics = Optics { blur: 2.2, colour: 1.15, rim: 60.0, share: 0.48, depth: 70.0, zoom: 1.1 };
+const FROSTED: Optics = Optics { blur: 10.0, tone: Tone { lift: 0.06, gain: 0.62, colour: 1.25 }, rim: 20.0, share: 0.25 };
+const CLEAR: Optics = Optics { blur: 2.2, tone: Tone { lift: 0.0, gain: 1.0, colour: 1.15 }, rim: 24.0, share: 0.36 };
 
-/// How far ring `k` of `n` is on its way to the rim: 1 at the rim, 0 in the middle.
-fn towards_rim(k: usize, n: usize) -> f32 {
-    1.0 - k as f32 / (n - 1) as f32
+/// How much ring `k` of `n` bends: 1 at the very edge, 0 at the inner end of the rim. The profile of glass with a round
+/// edge: steep at first, then gently flat.
+fn bend(k: usize, n: usize) -> f32 {
+    let t = k as f32 / (n - 1) as f32;
+    1.0 - (t * (2.0 - t)).sqrt()
 }
 
 /// How much to enlarge something `size` wide so that its edge shows what is `shift` further in.
 fn enlarge(size: f32, shift: f32) -> f32 {
     let half = (size / 2.0).max(1.0);
-    1.0 / (1.0 - (shift / half).min(0.7))
+    1.0 / (1.0 - (shift / half).min(0.85))
 }
 
 /// The tiles' glass. Keep it alive for as long as it should show; dropping it removes it.
@@ -104,9 +111,6 @@ pub struct Glass {
     /// The same, blurred, and the one picture of it that all rings show.
     blurred: LayerVisual,
     picture: CompositionVisualSurface,
-    /// The frosted panel, blurred on its own, and its place in the window.
-    frost: LayerVisual,
-    frost_cut: InsetClip,
     optics: Optics,
     tiles: Vec<Lens>,
 }
@@ -201,41 +205,28 @@ impl Glass {
         root.Children()?.InsertAtTop(&unseen)?;
         let blurred = compositor.CreateLayerVisual()?;
         unseen.Children()?.InsertAtTop(&blurred)?;
-        let frost = compositor.CreateLayerVisual()?;
-        let frost_cut = compositor.CreateInsetClip()?;
-        frost.SetClip(&frost_cut)?;
-        root.Children()?.InsertAtTop(&frost)?;
-        for layer in [&blurred, &frost] {
-            let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
-            mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
-            layer.Children()?.InsertAtTop(&mirror)?;
-        }
+        let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
+        mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+        blurred.Children()?.InsertAtTop(&mirror)?;
         // Drawn once a frame, however many rings show it. (Mirrors of the layer itself had Windows blur it anew for
         // every one, hundreds of times a frame: the whole screen stuttered.)
         let picture = compositor.CreateVisualSurface()?;
         picture.SetSourceVisual(&blurred)?;
         let tiles = Vec::new();
-        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, picture, frost, frost_cut, optics: BLURRED, tiles })
+        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, picture, optics: FROSTED, tiles })
     }
 
-    /// Shows what is behind `window` (its place on the screen): each time it opens or changes. The frosted panel is
-    /// `margin` from the window's edges (the room its shadow needs). `scale` is the screen's (1.25 for 125 %).
-    pub fn set_window(&mut self, window: RECT, margin: f32, scale: f32, clear: bool) -> Result<()> {
+    /// Shows what is behind `window` (its place on the screen): each time it opens or changes. `scale` is the screen's
+    /// (1.25 for 125 %).
+    pub fn set_window(&mut self, window: RECT, scale: f32, clear: bool) -> Result<()> {
         let size = Vector2 { X: (window.right - window.left) as f32, Y: (window.bottom - window.top) as f32 };
-        self.optics = if clear { CLEAR } else { BLURRED };
+        self.optics = if clear { CLEAR } else { FROSTED };
         self.behind.SetSize(size)?;
         self.blurred.SetSize(size)?;
         self.picture.SetSourceSize(size)?;
-        self.frost.SetSize(size)?;
-        self.frost.SetIsVisible(!clear)?;
-        self.frost_cut.SetLeftInset(margin)?;
-        self.frost_cut.SetTopInset(margin)?;
-        self.frost_cut.SetRightInset(margin)?;
-        self.frost_cut.SetBottomInset(margin)?;
         if let Some(desktop) = &self.desktop {
             desktop.place(window)?;
-            self.blurred.SetEffect(&blurring(&self.compositor, self.optics.blur * scale, self.optics.colour)?)?;
-            self.frost.SetEffect(&blurring(&self.compositor, FROST.0 * scale, FROST.1)?)?;
+            self.blurred.SetEffect(&blurring(&self.compositor, self.optics.blur * scale, self.optics.tone)?)?;
         }
         self.tiles.iter_mut().for_each(|lens| lens.last = None);
         Ok(())
@@ -260,7 +251,6 @@ impl Glass {
 
     /// No glass, for the other looks. What is behind keeps being drawn, unseen.
     pub fn hide(&mut self) -> Result<()> {
-        self.frost.SetIsVisible(false)?;
         self.set_shapes(&[], 1.0)
     }
 }
@@ -303,11 +293,10 @@ impl Lens {
         // A small tile's rim is narrower, and looks less far in: as far across as down, or a wide bar's ends would smear.
         let small = s.width.min(s.height);
         let rim = (o.rim * scale).min(small * o.share);
-        let depth = (o.depth * scale).min(small / 2.0 * REACH) * (1.0 + 0.3 * s.lift);
-        let zoom = o.zoom + ZOOM_LIFTED * s.lift;
+        let depth = (DEPTH * scale).min(small / 2.0 * REACH) * (1.0 + 0.3 * s.lift);
+        let zoom = 1.0 + ZOOM_LIFTED * s.lift;
         for (k, ring) in self.rings.iter().enumerate() {
-            let t = towards_rim(k, RINGS);
-            let e = (1.0 - t) * rim;
+            let e = rim * k as f32 / (RINGS - 1) as f32;
             let inner = Vector2 { X: (s.width - 2.0 * e).max(0.0), Y: (s.height - 2.0 * e).max(0.0) };
             if !same_size {
                 ring.sheet.SetOffset(Vector3 { X: e, Y: e, Z: 0.0 })?;
@@ -325,8 +314,8 @@ impl Lens {
                 }
             }
             // Enlarged about the tile's middle, which stays where it is.
-            let bend = depth * t * t;
-            let (x, y) = (zoom * enlarge(inner.X, bend), zoom * enlarge(inner.Y, bend));
+            let shift = depth * bend(k, RINGS);
+            let (x, y) = (zoom * enlarge(inner.X, shift), zoom * enlarge(inner.Y, shift));
             let from = |at: f32, size: f32, by: f32| size / 2.0 - e - (at + size / 2.0) * by;
             let (dx, dy) = (from(s.x, s.width, x), from(s.y, s.height, y));
             ring.view.SetTransformMatrix(Matrix3x2 { M11: x, M12: 0.0, M21: 0.0, M22: y, M31: dx, M32: dy })?;
@@ -335,16 +324,30 @@ impl Lens {
     }
 }
 
-/// A brush that blurs a layer and strengthens its colours. The edges are the outermost pixels, repeated, not a fade
+/// A tone as Direct2D's colour matrix: what red, green, blue, alpha and 1 each add to red, green, blue and alpha.
+fn matrix(t: Tone) -> [f32; 20] {
+    let mut m = [0.0; 20];
+    for (i, luma) in [0.2126, 0.7152, 0.0722].into_iter().enumerate() {
+        for j in 0..3 {
+            m[i * 4 + j] = luma * (t.gain - t.colour) + if i == j { t.colour } else { 0.0 };
+        }
+        m[16 + i] = t.lift;
+    }
+    m[15] = 1.0;
+    m
+}
+
+/// A brush that blurs a layer and gives it a tone. The edges are the outermost pixels, repeated, not a fade
 /// to nothing.
-fn blurring(c: &Compositor, deviation: f32, colour: f32) -> Result<windows::UI::Composition::CompositionEffectBrush> {
+fn blurring(c: &Compositor, deviation: f32, tone: Tone) -> Result<windows::UI::Composition::CompositionEffectBrush> {
     let source: IGraphicsEffectSource = CompositionEffectSourceParameter::Create(h!("behind"))?.cast()?;
     let balanced = PropertyValue::CreateUInt32(1)?.cast()?;
     let hard_edges = PropertyValue::CreateUInt32(1)?.cast()?;
     let values = vec![PropertyValue::CreateSingle(deviation)?.cast()?, balanced, hard_edges];
     let blurred: IGraphicsEffect = Effect { id: CLSID_D2D1GaussianBlur, values, source, name: RefCell::default() }.into();
-    let values = vec![PropertyValue::CreateSingle(colour)?.cast()?];
-    let effect: IGraphicsEffect = Effect { id: CLSID_D2D1Saturation, values, source: blurred.cast()?, name: RefCell::default() }.into();
+    let premultiplied = PropertyValue::CreateUInt32(1)?.cast()?;
+    let values = vec![PropertyValue::CreateSingleArray(&matrix(tone))?.cast()?, premultiplied, PropertyValue::CreateBoolean(true)?.cast()?];
+    let effect: IGraphicsEffect = Effect { id: CLSID_D2D1ColorMatrix, values, source: blurred.cast()?, name: RefCell::default() }.into();
     c.CreateEffectFactory(&effect)?.CreateBrush()
 }
 
@@ -396,11 +399,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn frosted_glass_evens_out_light_and_keeps_colour() {
+        let m = matrix(FROSTED.tone);
+        let seen = |c: [f32; 3]| [0, 1, 2].map(|j| (0..3).map(|i| c[i] * m[i * 4 + j]).sum::<f32>() + m[16 + j]);
+        let near = |a: f32, b: f32| (a - b).abs() < 0.001;
+        assert!(seen([0.0; 3]).iter().all(|&v| near(v, 0.06)) && seen([1.0; 3]).iter().all(|&v| near(v, 0.68)));
+        let red = seen([0.8, 0.2, 0.2]);
+        assert!(near(red[0] - red[1], 0.6 * 1.25));
+    }
+
+    #[test]
     fn the_rim_shows_what_is_further_in() {
         // A 100 wide tile bent by 10: its edge, 50 from the middle, shows what is 40 from the middle.
         assert!((50.0 / enlarge(100.0, 10.0) - 40.0).abs() < 0.001);
         // Tiny or empty pieces (a tile rising in) stay sane.
-        assert!(enlarge(0.0, 25.0).is_finite() && enlarge(4.0, 25.0) < 4.0);
-        assert_eq!((towards_rim(0, 6), towards_rim(5, 6)), (1.0, 0.0));
+        assert!(enlarge(0.0, 25.0).is_finite() && enlarge(4.0, 25.0) < 7.0);
+        // Most of the bend is at the very edge.
+        assert_eq!((bend(0, 6), bend(5, 6)), (1.0, 0.0));
+        assert!(bend(1, 6) < 0.5);
     }
 }

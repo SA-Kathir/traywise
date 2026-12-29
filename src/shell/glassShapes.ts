@@ -4,7 +4,7 @@ import { commands } from "../bindings";
  *  (src-tauri/src/shell/glass.rs). This tells Rust where they are, and again whenever they move, fade or
  *  scroll. Nothing runs while nothing moves; during the open animation it follows every frame, then stops. */
 
-const PIECES = ".tile, section, .stats, .tabs, .page-dots, .panel > header, .glass-clear.panel :is(.edit-bar, .welcome, .error)";
+const PIECES = ".tile, section, .stats, .tabs, .page-dots, .panel > header, .look-glass.panel :is(.edit-bar, .welcome, .error)";
 
 /** How visible an element is: its own opacity times its parents'. */
 function visibility(el: Element | null): number {

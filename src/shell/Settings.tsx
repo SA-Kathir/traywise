@@ -110,11 +110,11 @@ export function SettingsPage(props: Props) {
           <Pick label="Look" options={LOOKS} value={settings.look} onChange={(look) => save({ ...settings, look })} />
         </Row>
         {settings.look === "glass" && (
-          <Row label="Background" stacked>
+          <Row label="Glass" stacked>
             <Pick
-              label="Background"
+              label="Glass"
               options={[
-                { id: "blur", label: "Blurred" },
+                { id: "blur", label: "Frosted" },
                 { id: "clear", label: "Clear" },
               ]}
               value={settings.glassClear ? "clear" : "blur"}

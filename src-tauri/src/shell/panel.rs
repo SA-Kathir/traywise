@@ -628,11 +628,11 @@ fn framed(settings: &Settings) -> bool {
     }
 }
 
-/// Glass look: the clear margin round the panel, in logical pixels, for its shadow (`html.look-glass body`
-/// in glass.css has the same number).
+/// Glass look: the clear margin round the panel, in logical pixels, for the tiles' shadows
+/// (`html.look-glass body` in glass.css has the same number).
 const GLASS_PAD: f64 = 16.0;
 
-/// The Glass look's glass exists while that look is on, and fills the panel. It has to be made on
+/// The Glass look's glass exists while that look is on. It has to be made on
 /// the thread that owns the window, hence the main thread.
 fn sync_glass(win: &WebviewWindow) {
     let w = win.clone();
@@ -670,7 +670,7 @@ fn sync_glass(win: &WebviewWindow) {
             }
         }
         if let Some(g) = glass.as_mut()
-            && let Err(e) = g.set_window(window, (GLASS_PAD * scale) as f32, scale as f32, settings.glass_clear)
+            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear)
         {
             eprintln!("glass panel failed: {e}");
         }

@@ -1,20 +1,19 @@
-/* The Glass look: liquid glass over the desktop. Windows draws the glass behind the transparent page: every tile, card
-   and bar is a lens that shows the desktop and bends it at its rim, on a frosted panel (Blurred) or on nothing at all
-   (Clear) (src-tauri/src/shell/glass.rs). This file paints only what sits on top of that: thin tints, a quiet edge,
-   soft shadows. Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode). */
+/* The Glass look: liquid glass over the desktop. There is no panel: every tile, card and bar is a piece of glass that
+   floats over the desktop and bends it at its rim, drawn by Windows behind the transparent page
+   (src-tauri/src/shell/glass.rs). This file paints only what sits on top of that: tints, a quiet edge, soft shadows.
+   Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode). */
 
 .look-glass {
   /* The drop shadow every tile, card, bar and pill has: none for now (a transparent one keeps the lists valid). */
   --tw-glass-drop: 0 0 0 0 transparent;
-  /* The tint on the frosted panel: darker over a bright desktop, so white text still reads (--backdrop: how bright it
-     is behind the panel, 0 to 1, see panel.rs). */
-  --tw-glass-frost: rgb(14 17 22 / calc(0.34 + var(--backdrop, 0) * 0.34));
-  /* The same panel without blur (Energy saver): a frosted grey, nearly solid. */
-  --tw-glass-frost-solid: rgb(34 38 46 / 0.95);
-  /* Tile sheets (the translucent fill of a tile, and a lit or active one). */
-  --tw-glass-slab:
-    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03)),
-    linear-gradient(rgb(14 17 22 / calc(var(--backdrop, 0) * 0.2)) 0 0);
+  /* A sheet with nothing seen through it: the first-run page, and every piece while Energy saver has the blur off. */
+  --tw-glass-solid: rgb(34 38 46 / 0.95);
+  /* The tint on every piece of glass. Frosted: a milky grey, which evens out light and dark behind it and leaves the
+     colours; heavier over a bright desktop, so white text still reads (--backdrop: how bright it is behind the panel,
+     0 to 1, see panel.rs). */
+  --tw-glass-slab: rgb(52 53 57 / calc(0.3 + var(--backdrop, 0) * 0.3));
+  /* The dark layer under a lit tile's glow. */
+  --lit-under: calc(0.06 + var(--backdrop, 0) * 0.2);
   --tw-glass-slab-on: rgb(255 255 255 / 0.15);
   --tw-glass-slab-fill: rgb(255 255 255 / 0.3);
   --tw-glass-slab-track: rgb(255 255 255 / 0.14);
@@ -34,7 +33,7 @@
   --tw-glass-line: 0 0 0 1px rgb(0 0 0 / 0.28);
   /* Two real pixels at 125 to 150 %: one alone looks thinner round a corner than along a side. */
   --tw-glass-edge-width: 1.7px;
-  /* Corners: the panel is square, the tiles and bars on it slightly round, what sits in those less so. */
+  /* Corners: tiles and bars slightly round, what sits in those less so. */
   --tw-glass-radius: 12px;
   --tw-glass-radius-in: 9px;
   --tw-glass-shadow: rgb(0 0 0 / 0.34);
@@ -49,31 +48,17 @@
 }
 
 
-/* ---- The panel ----------------------------------------------------------------------------- */
+/* ---- The page ------------------------------------------------------------------------------ */
 
-/* The classes are on html too, so its two pseudo-elements frame the whole window: the tint under
-   everything, and its edge over it. The window itself is transparent; Windows draws the glass behind the
-   tint. Square corners, as in panel.rs. */
-html.look-glass::before,
-html.look-glass::after {
+/* The first-run page is text with no glass of its own, so it lies on a solid sheet. */
+html.look-glass:has(.panel:not(.fixed))::before {
   content: "";
   position: fixed;
   inset: 16px;
-  pointer-events: none;
-}
-html.look-glass::before {
   z-index: -1;
-  background: var(--tw-glass-frost);
-}
-/* Energy saver took the blur away (until the app restarts): a solid frosted grey instead. */
-html.look-glass[data-solid]::before {
-  background: var(--tw-glass-frost-solid);
-}
-html.look-glass::after {
-  z-index: 100;
-  /* One even line on the panel's own edge. */
+  background: var(--tw-glass-solid);
   border: var(--tw-glass-edge-width) solid var(--tw-glass-edge);
-  box-sizing: border-box;
+  pointer-events: none;
 }
 .panel.look-glass {
   color: var(--tw-glass-text);
@@ -286,19 +271,13 @@ html.look-glass::after {
     inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent);
 }
 
-/* ---- The window's margin, the panel's shadow and a defined edge --------------------------------- */
+/* ---- The window's margin ----------------------------------------------------------------------- */
 
-/* The window is 16 px bigger than the panel all round (GLASS_PAD in panel.rs), clear, for the panel's
-   shadow. Everything lives inside that margin. */
+/* The window is 16 px bigger than the page all round (GLASS_PAD in panel.rs), clear, for the tiles'
+   shadows. Everything lives inside that margin. */
 html.look-glass body {
   box-sizing: border-box;
   padding: 16px;
-}
-/* The panel's shadow on the desktop. */
-html.look-glass::before {
-  box-shadow:
-    0 8px 18px -6px rgb(0 0 0 / 0.6),
-    0 2px 5px rgb(0 0 0 / 0.3);
 }
 .look-glass .tabs {
   position: relative;
@@ -314,22 +293,20 @@ html.look-glass::before {
   bottom: 24px;
 }
 
-/* ---- Clear background ----------------------------------------------------------------------------- */
+/* ---- The two kinds of glass ----------------------------------------------------------------------- */
 
-/* No panel at all: only the pieces of glass float over the desktop, bent through and through (glass.rs) and dimmed,
-   more so over a bright desktop, to keep the text on them readable. */
+/* Clear: nothing milky, only dimmed, more so over a bright desktop, to keep the text on it readable. */
 .look-glass.glass-clear {
   --tw-glass-slab: rgb(14 17 22 / calc(0.28 + var(--backdrop, 0) * 0.42));
-  --lit-under: calc(0.06 + var(--backdrop, 0) * 0.2);
 }
-/* (The first-run page is text on the panel itself, so it keeps one.) */
-html.glass-clear:not(:has(.panel:not(.fixed)))::before,
-html.glass-clear:not(:has(.panel:not(.fixed)))::after {
-  display: none;
+/* Energy saver took the blur away (until the app restarts): solid pieces instead. */
+[data-solid] .look-glass {
+  --tw-glass-slab: var(--tw-glass-solid);
+  --lit-under: 0.95;
 }
-/* What otherwise sits on the panel itself gets glass of its own (glassShapes.ts), and nothing dims the empty space
-   round the pieces. */
-.glass-clear.panel :is(.edit-bar, .welcome, .error) {
+/* What is not on a tile or a card gets glass of its own (glassShapes.ts), and nothing dims the empty space round the
+   pieces. */
+.look-glass.panel :is(.edit-bar, .welcome, .error) {
   position: relative;
   margin: 0;
   padding: 5px 5px 5px 14px;
@@ -338,10 +315,10 @@ html.glass-clear:not(:has(.panel:not(.fixed)))::after {
   box-shadow: inset 0 0 0 1px var(--tw-glass-edge), var(--tw-glass-line);
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
 }
-.glass-clear.panel :is(.welcome, .error) {
+.look-glass.panel :is(.welcome, .error) {
   padding: 14px;
 }
-.glass-clear.panel .scrim {
+.look-glass.panel .scrim {
   background: none;
 }
 /* The title and its buttons are on glass of their own, as nothing is behind them otherwise. */
@@ -356,7 +333,7 @@ html.glass-clear:not(:has(.panel:not(.fixed)))::after {
   background: none;
   box-shadow: none;
 }
-.glass-clear.panel .tabs {
+.look-glass.panel .tabs {
   background: var(--tw-glass-slab);
 }
 
