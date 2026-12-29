@@ -468,6 +468,116 @@ html.look-glass body::after {
     inset -2px -3px 5px -2px color-mix(in srgb, var(--tw-glass-accent) 60%, #fff);
 }
 
+/* ---- Presses (press.ts) ------------------------------------------------------------------------------ */
+
+/* A pressed tile lifts: it swells, its lens gets stronger (glass.rs reads --lift through glassShapes.ts) and light
+   spreads from the pointer. Let go, it swings back on a spring. */
+@property --lift {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --lean-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lean-y {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.look-glass {
+  /* A weight on a spring: past its mark by a fifth, then back, then still. */
+  --spring: linear(0, 0.047, 0.163, 0.317, 0.483, 0.643, 0.784, 0.901, 0.993, 1.061 36%, 1.127, 1.15, 1.142, 1.114, 1.078, 1.043, 1.013 62%, 0.982, 0.978, 0.983, 0.992, 1.002, 1);
+}
+@media not (prefers-reduced-motion: reduce) {
+  .look-glass .tile {
+    transition:
+      --lift 620ms var(--spring),
+      --lean-x 620ms var(--spring),
+      --lean-y 620ms var(--spring);
+  }
+  .look-glass .tile[data-press] {
+    scale: calc(1 + var(--lift) * 0.055);
+    translate: var(--lean-x) var(--lean-y);
+  }
+  .look-glass .tile[data-press="full"] {
+    --lift: 1;
+    z-index: 1;
+    transition-duration: 260ms, 90ms, 90ms;
+    transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2), ease-out, ease-out;
+  }
+  .look-glass .tile[data-press="soft"] {
+    --lift: 0.3;
+    transition-duration: 200ms;
+  }
+  .look-glass .tile[data-press]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: clamp(0, var(--lift) * 1.1, 1);
+    background: radial-gradient(
+      circle calc(30px + var(--lift) * 150px) at var(--px) var(--py),
+      color-mix(in srgb, var(--tw-glass-accent) 50%, rgb(255 255 255 / 0.2)),
+      color-mix(in srgb, var(--tw-glass-accent) 18%, transparent) 50%,
+      transparent
+    );
+  }
+  /* Held long enough, a press on the board starts editing it: the tile is being moved, not pressed. */
+  .look-glass .board.editing .tile {
+    --lift: 0;
+    translate: none;
+  }
+  /* A tile that has just been switched on flares, then settles into its glow. */
+  @keyframes tw-lit {
+    from {
+      filter: brightness(1.7) saturate(1.3);
+    }
+  }
+  .look-glass .tile.on[data-press] {
+    animation: tw-lit 700ms ease-out;
+  }
+
+  /* Buttons give under the finger and spring back. (Not the parts that fill a tile: the tile moves.) */
+  .look-glass button:not(.tile-main, .tile-title, .clock-main, .media-text, .awake-main, .pomo-main, .dial-ring, .dial-center, .tabs button, .setting) {
+    transition: scale 480ms var(--spring);
+  }
+  .look-glass button:not(.tile-main, .tile-title, .clock-main, .media-text, .awake-main, .pomo-main, .dial-ring, .dial-center, .tabs button, .setting):active {
+    scale: 0.88;
+    transition: scale 90ms ease-out;
+  }
+  /* A held slider knob swells into a drop of clear glass. */
+  .look-glass input[type="range"]::-webkit-slider-thumb {
+    transition:
+      scale 420ms var(--spring),
+      background-color 200ms;
+  }
+  .look-glass input[type="range"]:active::-webkit-slider-thumb {
+    scale: 1.55;
+    background: rgb(255 255 255 / 0.22);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.75),
+      inset 1px 2px 3px -1px #fff,
+      0 3px 8px rgb(0 0 0 / 0.4);
+  }
+  /* Switches: the knob slides and stretches like a drop. */
+  .look-glass .tile-switch::before {
+    transition: left 420ms var(--spring);
+  }
+  .look-glass input[type="checkbox"]::before {
+    transition:
+      transform 420ms var(--spring),
+      scale 420ms var(--spring);
+  }
+  .look-glass input[type="checkbox"]:active::before {
+    scale: 1.35 1.1;
+  }
+}
+
 /* Bright things can be right behind the text, sharp in Clear: a soft shadow keeps it apart from them. */
 .look-glass :is(section, .tile, .stats, .tabs) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);

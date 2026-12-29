@@ -21,6 +21,7 @@ import "./shell/dot.css";
 import "./shell/glass.css";
 import "./shell/glass-widgets.css";
 import { trackGlassShapes } from "./shell/glassShapes";
+import { trackPresses } from "./shell/press";
 import "./shell/island.css";
 import { Pending, settled } from "./shell/useLive";
 
@@ -165,9 +166,13 @@ function App() {
     document.documentElement.className = lookClass ?? "";
   }, [lookClass]);
 
-  // Glass: a piece of bent glass under every tile, card and bar (shell/glassShapes.ts).
+  // Glass: a lens under every tile, card and bar (shell/glassShapes.ts), and tiles that answer a press (shell/press.ts).
   const glass = settings?.look === "glass";
-  useEffect(() => (glass ? trackGlassShapes() : undefined), [glass]);
+  useEffect(() => {
+    if (!glass) return;
+    const stop = [trackGlassShapes(), trackPresses()];
+    return () => stop.forEach((s) => s());
+  }, [glass]);
 
   // Glass: dragging along the tab bar goes through the pages, each sliding in from its side.
   const scroller = useRef<HTMLDivElement>(null);
