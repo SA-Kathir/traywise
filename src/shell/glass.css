@@ -1,18 +1,20 @@
-/* The Glass look: liquid glass over the desktop. Windows draws the glass behind the transparent page: the panel and
-   every tile, card and bar are lenses that show the desktop, a little blurred, and bend it at their rims
+/* The Glass look: liquid glass over the desktop. Windows draws the glass behind the transparent page: every tile, card
+   and bar is a lens that shows the desktop, clear or blurred, and bends it at its rim. Between them the desktop is plain
    (src-tauri/src/shell/glass.rs). This file paints only what sits on top of that: thin tints, an even edge, the light
    on the rims, soft shadows. Tokens are the Figma file's "Glass" variables (the dark set, in every Windows mode). */
 
 .look-glass {
   /* The drop shadow every tile, card, bar and pill has: none for now (a transparent one keeps the lists valid). */
   --tw-glass-drop: 0 0 0 0 transparent;
-  /* Panel. Nearly clear over a dark desktop, so its colours come through, and darker over a bright one,
-     so white text still reads (--backdrop: how bright it is behind the panel, 0 to 1, see panel.rs). */
-  --tw-glass-frost: rgb(14 17 22 / calc(0.2 + var(--backdrop, 0) * 0.5));
+  /* The panel between the tiles: a thin shade, darker over a bright desktop (--backdrop: how bright it is behind
+     the panel, 0 to 1, see panel.rs), so the tiles are the glass and stand out from it. */
+  --tw-glass-frost: rgb(14 17 22 / calc(0.1 + var(--backdrop, 0) * 0.3));
   /* The same panel without blur (Energy saver): a frosted grey, nearly solid. */
   --tw-glass-frost-solid: rgb(34 38 46 / 0.95);
   /* Tile sheets (the translucent fill of a tile, and a lit or active one). */
-  --tw-glass-slab: linear-gradient(180deg, rgb(255 255 255 / calc(0.09 - var(--backdrop, 0) * 0.06)), rgb(255 255 255 / 0.02));
+  --tw-glass-slab:
+    linear-gradient(180deg, rgb(255 255 255 / calc(0.1 - var(--backdrop, 0) * 0.06)), rgb(255 255 255 / 0.02)),
+    linear-gradient(rgb(14 17 22 / calc(0.1 + var(--backdrop, 0) * 0.45)) 0 0);
   --tw-glass-slab-on: rgb(255 255 255 / 0.15);
   --tw-glass-slab-fill: rgb(255 255 255 / 0.3);
   --tw-glass-slab-track: rgb(255 255 255 / 0.14);
@@ -27,8 +29,11 @@
   --tw-glass-rim: rgb(255 255 255 / 0.08);
   /* The one edge everything has: the same thickness and strength all the way round. */
   --tw-glass-edge: rgb(255 255 255 / 0.17);
-  /* Light caught by the thickness of the glass: at the top left, and less at the bottom right. */
-  --tw-glass-light: inset 1px 2px 4px -2px rgb(255 255 255 / 0.6), inset -1px -2px 4px -2px rgb(255 255 255 / 0.3);
+  /* Light caught by the thickness of the glass: bright at the top left, less at the bottom right, and a faint band all
+     round as wide as the rim that bends. It is what says "glass" when there is nothing behind it to bend. */
+  --tw-glass-light:
+    inset 1.5px 2px 4px -1.5px rgb(255 255 255 / 0.75), inset -1.5px -2px 4px -1.5px rgb(255 255 255 / 0.36),
+    inset 0 0 16px -2px rgb(255 255 255 / 0.13);
   /* Two real pixels at 125 to 150 %: one alone looks thinner round a corner than along a side. */
   --tw-glass-edge-width: 1.7px;
   /* Corners: the panel is square, the tiles and bars on it slightly round, what sits in those less so. */
@@ -313,15 +318,15 @@ html.look-glass::before {
 
 /* ---- Clear background ----------------------------------------------------------------------------- */
 
-/* The same glass, nearly without blur (glass.rs): the desktop is plain to see through the panel, and flows round the
-   rims of the panel and the tiles. The tiles are a little darker, more so over a bright desktop, to keep text
-   readable, and the title and its buttons get a bar of their own. */
+/* The same glass without blur (glass.rs): only the bend at the rims tells it from the desktop around it. The tiles
+   are a little darker, more so over a bright desktop, to keep text readable. */
 .look-glass.glass-clear {
   --tw-glass-frost: rgb(14 17 22 / calc(0.04 + var(--backdrop, 0) * 0.2));
   --tw-glass-slab: rgb(14 17 22 / calc(0.14 + var(--backdrop, 0) * 0.5));
   --lit-under: calc(0.06 + var(--backdrop, 0) * 0.2);
 }
-.glass-clear.panel > header {
+/* The title and its buttons are on glass of their own, as nothing is behind them otherwise. */
+.look-glass.panel > header {
   padding: 5px 5px 5px 14px;
   border-radius: var(--tw-glass-radius);
   background: var(--tw-glass-slab);
@@ -461,4 +466,9 @@ html.look-glass body::after {
     inset 0 0 0 1px color-mix(in srgb, var(--tw-glass-accent) 55%, #fff),
     inset 2px 3px 5px -2px rgb(255 255 255 / 0.75),
     inset -2px -3px 5px -2px color-mix(in srgb, var(--tw-glass-accent) 60%, #fff);
+}
+
+/* Bright things can be right behind the text, sharp in Clear: a soft shadow keeps it apart from them. */
+.look-glass :is(section, .tile, .stats, .tabs) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
 }

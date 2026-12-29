@@ -1,10 +1,10 @@
 import { commands } from "../bindings";
 
-/** In the Glass look every tile, card and bar is a piece of glass that Windows bends the blur in
+/** In the Glass look every tile, card and bar is a lens that Windows bends the desktop in
  *  (src-tauri/src/shell/glass.rs). This tells Rust where they are, and again whenever they move, fade or
  *  scroll. Nothing runs while nothing moves; during the open animation it follows every frame, then stops. */
 
-const PIECES = ".tile, section, .stats, .tabs, .page-dots, .glass-clear.panel > header";
+const PIECES = ".tile, section, .stats, .tabs, .page-dots, .panel > header";
 
 /** How visible an element is: its own opacity times its parents'. */
 function visibility(el: Element | null): number {
@@ -36,8 +36,11 @@ function report() {
       Math.max(0, r.bottom - (clip?.bottom ?? h)),
     ];
     if (r.width - cut[0] - cut[2] < 1 || r.height - cut[1] - cut[3] < 1) continue;
-    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    shapes.push({ x: r.left, y: r.top, width: r.width, height: r.height, radius, opacity, cut });
+    const style = getComputedStyle(el);
+    const radius = parseFloat(style.borderTopLeftRadius) || 0;
+    // How far a press has lifted it (press.ts, glass.css).
+    const lift = Number(style.getPropertyValue("--lift")) || 0;
+    shapes.push({ x: r.left, y: r.top, width: r.width, height: r.height, radius, opacity, cut, lift });
   }
   const now = JSON.stringify(shapes);
   if (now === sent) return;

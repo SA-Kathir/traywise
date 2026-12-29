@@ -1,13 +1,14 @@
 //! The Glass look's glass.
 //!
-//! The panel and every tile are lenses over the desktop: clear or a little blurred in the middle, with a rim that
-//! bends what is behind it, like Apple's liquid glass. Windows' own compositor draws it all from a live picture of
-//! the desktop (`desktop.rs`) that Traywise can place and scale but not read. The page above stays transparent and
-//! paints only thin tints, edges and shadows.
+//! Every tile, card and bar is a lens over the desktop: clear or blurred in the middle, with a wide rim that bends
+//! what is behind it, like Apple's liquid glass. The panel between them has no glass: the desktop there is the real
+//! one, so you see it bend at each tile. Windows' own compositor draws it all from a live picture of the desktop
+//! (`desktop.rs`) that Traywise can place and scale but not read. The page above stays transparent and paints only
+//! thin tints, edges and shadows.
 //!
-//! How: the picture is blurred once for the panel and once for the tiles, unseen. Each lens is a stack of thin rings,
-//! one inside the other, and each ring is a live mirror of the blurred picture, enlarged so that it shows what
-//! is further in the closer it is to the rim. Moving a lens only moves visuals.
+//! How: the picture is blurred once, unseen. Each lens is a stack of thin rings, one inside the other, and each ring
+//! is a live mirror of that picture, enlarged so that it shows what is further in the closer it is to the rim. Moving
+//! a lens only moves visuals. A pressed tile is a stronger lens (`Shape::lift`).
 //!
 //! Where Windows won't give the picture (it isn't documented), the lenses use its documented blur instead: a host
 //! backdrop brush, already blurred, so there is little to see bending.
@@ -28,7 +29,7 @@ use windows::{
     Win32::{
         Foundation::{E_BOUNDS, E_INVALIDARG, HWND, RECT},
         Graphics::{
-            Direct2D::CLSID_D2D1GaussianBlur,
+            Direct2D::{CLSID_D2D1GaussianBlur, CLSID_D2D1Saturation},
             Dwm::{DWMWINDOWATTRIBUTE, DwmSetWindowAttribute},
         },
         System::WinRT::{
@@ -46,30 +47,18 @@ use super::desktop::{self, Desktop};
 /// DWMWA_USE_HOSTBACKDROPBRUSH: lets a visual use the blurred desktop behind this window.
 const USE_HOST_BACKDROP_BRUSH: DWMWINDOWATTRIBUTE = DWMWINDOWATTRIBUTE(17);
 
-/// The two kinds of lens: the whole panel, and a tile, card or bar on it.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Kind {
-    Panel,
-    Tile,
-}
+/// How many rings a lens has, how wide its bent rim is, and how far in the very edge looks (logical pixels).
+const RINGS: usize = 28;
+const RIM: f32 = 22.0;
+const DEPTH: f32 = 40.0;
+/// How much the middle enlarges what is behind it, at rest and more when pressed.
+const ZOOM: f32 = 1.05;
+const ZOOM_LIFTED: f32 = 0.16;
 
-/// A kind's lens in logical pixels: how many rings, how wide the bent rim is, and how far in the very edge looks.
-fn optics(kind: Kind) -> (usize, f32, f32) {
-    match kind {
-        Kind::Panel => (16, 20.0, 34.0),
-        Kind::Tile => (13, 13.0, 24.0),
-    }
-}
-
-/// How much a kind blurs what is behind it (the blur's standard deviation in logical pixels), with the Blurred and
-/// the Clear background.
-fn blur(kind: Kind, clear: bool) -> f32 {
-    match (kind, clear) {
-        (Kind::Panel, false) => 16.0,
-        (Kind::Tile, false) => 7.0,
-        (Kind::Panel, true) => 1.5,
-        (Kind::Tile, true) => 3.0,
-    }
+/// How much the glass blurs what is behind it (the blur's standard deviation in logical pixels), and how much it
+/// strengthens the colours, with the Blurred and the Clear glass.
+fn body(clear: bool) -> (f32, f32) {
+    if clear { (1.2, 1.15) } else { (6.0, 1.5) }
 }
 
 /// How far ring `k` of `n` is on its way to the rim: 1 at the rim, 0 in the middle.
@@ -80,10 +69,10 @@ fn towards_rim(k: usize, n: usize) -> f32 {
 /// How much to enlarge something `size` wide so that its edge shows what is `shift` further in.
 fn enlarge(size: f32, shift: f32) -> f32 {
     let half = (size / 2.0).max(1.0);
-    1.0 / (1.0 - (shift / half).min(0.4))
+    1.0 / (1.0 - (shift / half).min(0.7))
 }
 
-/// The panel's glass and its tiles'. Keep it alive for as long as it should show; dropping it removes it.
+/// The tiles' glass. Keep it alive for as long as it should show; dropping it removes it.
 pub struct Glass {
     // Held only so they live as long as the visuals.
     _queue: Option<DispatcherQueueController>,
@@ -93,16 +82,13 @@ pub struct Glass {
     /// What is behind the window, unseen itself: the live picture of the desktop, or Windows' own blur.
     behind: ContainerVisual,
     desktop: Option<Desktop>,
-    /// The same, blurred for the panel and for the tiles: what the lenses mirror.
-    panel_blur: LayerVisual,
-    tile_blur: LayerVisual,
-    panel: Lens,
+    /// The same, blurred: what the lenses mirror.
+    blurred: LayerVisual,
     tiles: Vec<Lens>,
 }
 
 /// One piece of glass.
 struct Lens {
-    kind: Kind,
     /// Where it is, and how much of it is cut off at the edges of what scrolls.
     frame: ContainerVisual,
     cut: InsetClip,
@@ -130,6 +116,8 @@ pub struct Shape {
     pub opacity: f32,
     /// How much is scrolled out of sight at the left, top, right and bottom.
     pub cut: [f32; 4],
+    /// How far it is lifted by a press, 0 to 1 (a little over as it swings): a stronger lens.
+    pub lift: f32,
 }
 
 // shortcut: the composition objects are free-threaded, but Traywise only touches them from the
@@ -137,23 +125,9 @@ pub struct Shape {
 unsafe impl Send for Glass {}
 unsafe impl Sync for Glass {}
 
-/// Where the panel sits, in physical pixels inside the window.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Rect {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-}
-
-/// The window's area pulled in by `margin` on every side (the room a shadow needs). Never negative.
-fn inset(window_width: f32, window_height: f32, margin: f32) -> Rect {
-    Rect { x: margin, y: margin, width: (window_width - 2.0 * margin).max(0.0), height: (window_height - 2.0 * margin).max(0.0) }
-}
-
 impl Glass {
     /// Makes the glass of `hwnd`, from a live picture of the desktop if `live` and Windows gives one. Call on the thread
-    /// that owns the window, then `set_panel`.
+    /// that owns the window, then `set_window`.
     pub fn attach(hwnd: HWND, live: bool) -> Result<Self> {
         // The compositor needs a dispatcher queue on this thread. If one exists already this
         // fails, which is fine: the existing one is used.
@@ -202,46 +176,33 @@ impl Glass {
         unseen.SetOpacity(0.0)?;
         unseen.Children()?.InsertAtTop(&behind)?;
         root.Children()?.InsertAtTop(&unseen)?;
-        let blurred = || -> Result<LayerVisual> {
-            let layer = compositor.CreateLayerVisual()?;
-            let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
-            mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
-            layer.Children()?.InsertAtTop(&mirror)?;
-            unseen.Children()?.InsertAtTop(&layer)?;
-            Ok(layer)
-        };
-        let (panel_blur, tile_blur) = (blurred()?, blurred()?);
-        let panel = Lens::new(&compositor, &root, &panel_blur, Kind::Panel)?;
-        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, panel_blur, tile_blur, panel, tiles: Vec::new() })
+        let blurred = compositor.CreateLayerVisual()?;
+        let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
+        mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+        blurred.Children()?.InsertAtTop(&mirror)?;
+        unseen.Children()?.InsertAtTop(&blurred)?;
+        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, tiles: Vec::new() })
     }
 
-    /// Puts the panel's glass in `window` (its place on the screen), `margin` from its edges (the room a shadow
-    /// needs): each time it opens or changes. `scale` is the screen's (1.25 for 125 %).
-    pub fn set_panel(&mut self, window: RECT, margin: f32, scale: f32, clear: bool) -> Result<()> {
+    /// Shows what is behind `window` (its place on the screen): each time it opens or changes. `scale` is the
+    /// screen's (1.25 for 125 %).
+    pub fn set_window(&mut self, window: RECT, scale: f32, clear: bool) -> Result<()> {
         let size = Vector2 { X: (window.right - window.left) as f32, Y: (window.bottom - window.top) as f32 };
         self.behind.SetSize(size)?;
+        self.blurred.SetSize(size)?;
         if let Some(desktop) = &self.desktop {
             desktop.place(window)?;
+            let (blur, colour) = body(clear);
+            self.blurred.SetEffect(&blurring(&self.compositor, blur * scale, colour)?)?;
         }
-        for (layer, kind) in [(&self.panel_blur, Kind::Panel), (&self.tile_blur, Kind::Tile)] {
-            layer.SetSize(size)?;
-            if self.desktop.is_some() {
-                layer.SetEffect(&blurring(&self.compositor, blur(kind, clear) * scale)?)?;
-            }
-        }
-        for lens in self.tiles.iter_mut().chain([&mut self.panel]) {
-            lens.source_size(size)?;
-        }
-        let Rect { x, y, width, height } = inset(size.X, size.Y, margin);
-        self.panel.place(Shape { x, y, width, height, radius: 0.0, opacity: 1.0, cut: [0.0; 4] }, scale)?;
-        self.panel.frame.SetIsVisible(true)
+        self.tiles.iter_mut().try_for_each(|lens| lens.source_size(size))
     }
 
     /// Glass under these tiles, cards and bars, and no others. Pieces are made as needed and reused.
     pub fn set_shapes(&mut self, shapes: &[Shape], scale: f32) -> Result<()> {
         while self.tiles.len() < shapes.len() {
-            let mut lens = Lens::new(&self.compositor, &self.root, &self.tile_blur, Kind::Tile)?;
-            lens.source_size(self.tile_blur.Size()?)?;
+            let mut lens = Lens::new(&self.compositor, &self.root, &self.blurred)?;
+            lens.source_size(self.blurred.Size()?)?;
             self.tiles.push(lens);
         }
         for (i, lens) in self.tiles.iter_mut().enumerate() {
@@ -258,20 +219,19 @@ impl Glass {
 
     /// No glass, for the other looks. What is behind keeps being drawn, unseen.
     pub fn hide(&mut self) -> Result<()> {
-        self.panel.frame.SetIsVisible(false)?;
         self.set_shapes(&[], 1.0)
     }
 }
 
 impl Lens {
-    fn new(c: &Compositor, root: &ContainerVisual, source: &LayerVisual, kind: Kind) -> Result<Self> {
+    fn new(c: &Compositor, root: &ContainerVisual, source: &LayerVisual) -> Result<Self> {
         let frame = c.CreateContainerVisual()?;
         let cut = c.CreateInsetClip()?;
         frame.SetClip(&cut)?;
         let group = c.CreateLayerVisual()?;
         frame.Children()?.InsertAtTop(&group)?;
         let mut rings = Vec::new();
-        for _ in 0..optics(kind).0 {
+        for _ in 0..RINGS {
             let hold = c.CreateContainerVisual()?;
             let outline = c.CreateRoundedRectangleGeometry()?;
             let clip = c.CreateGeometricClip()?;
@@ -284,7 +244,7 @@ impl Lens {
         }
         frame.SetIsVisible(false)?;
         root.Children()?.InsertAtTop(&frame)?;
-        Ok(Self { kind, frame, cut, group, rings, last: None })
+        Ok(Self { frame, cut, group, rings, last: None })
     }
 
     fn source_size(&mut self, size: Vector2) -> Result<()> {
@@ -305,32 +265,37 @@ impl Lens {
         self.cut.SetBottomInset(s.cut[3])?;
         self.group.SetSize(size)?;
         self.group.SetOpacity(s.opacity)?;
-        let (n, rim, depth) = optics(self.kind);
+        // A small tile's rim is narrower, so there is always a middle.
+        let rim = (RIM * scale).min(s.width.min(s.height) * 0.4);
         for (k, ring) in self.rings.iter().enumerate() {
-            let t = towards_rim(k, n);
-            let e = (1.0 - t) * rim * scale;
+            let t = towards_rim(k, RINGS);
+            let e = (1.0 - t) * rim;
             let inner = Vector2 { X: (s.width - 2.0 * e).max(0.0), Y: (s.height - 2.0 * e).max(0.0) };
             ring.hold.SetOffset(Vector3 { X: e, Y: e, Z: 0.0 })?;
             ring.hold.SetSize(inner)?;
             ring.outline.SetSize(inner)?;
             let r = (s.radius.min(s.width / 2.0).min(s.height / 2.0) - e).max(0.0);
             ring.outline.SetCornerRadius(Vector2 { X: r, Y: r })?;
-            let bend = depth * t * t * scale;
+            let bend = DEPTH * t * t * scale * (1.0 + 0.5 * s.lift);
+            let zoom = ZOOM + ZOOM_LIFTED * s.lift;
             ring.mirror.SetOffset(Vector3 { X: -s.x - e, Y: -s.y - e, Z: 0.0 })?;
             ring.mirror.SetCenterPoint(Vector3 { X: s.x + s.width / 2.0, Y: s.y + s.height / 2.0, Z: 0.0 })?;
-            ring.mirror.SetScale(Vector3 { X: enlarge(inner.X, bend), Y: enlarge(inner.Y, bend), Z: 1.0 })?;
+            ring.mirror.SetScale(Vector3 { X: zoom * enlarge(inner.X, bend), Y: zoom * enlarge(inner.Y, bend), Z: 1.0 })?;
         }
         Ok(())
     }
 }
 
-/// A brush that blurs a layer. The edges are the outermost pixels, repeated, not a fade to nothing.
-fn blurring(c: &Compositor, deviation: f32) -> Result<windows::UI::Composition::CompositionEffectBrush> {
+/// A brush that blurs a layer and strengthens its colours. The edges are the outermost pixels, repeated, not a fade
+/// to nothing.
+fn blurring(c: &Compositor, deviation: f32, colour: f32) -> Result<windows::UI::Composition::CompositionEffectBrush> {
     let source: IGraphicsEffectSource = CompositionEffectSourceParameter::Create(h!("behind"))?.cast()?;
     let balanced = PropertyValue::CreateUInt32(1)?.cast()?;
     let hard_edges = PropertyValue::CreateUInt32(1)?.cast()?;
     let values = vec![PropertyValue::CreateSingle(deviation)?.cast()?, balanced, hard_edges];
-    let effect: IGraphicsEffect = Effect { id: CLSID_D2D1GaussianBlur, values, source, name: RefCell::default() }.into();
+    let blurred: IGraphicsEffect = Effect { id: CLSID_D2D1GaussianBlur, values, source, name: RefCell::default() }.into();
+    let values = vec![PropertyValue::CreateSingle(colour)?.cast()?];
+    let effect: IGraphicsEffect = Effect { id: CLSID_D2D1Saturation, values, source: blurred.cast()?, name: RefCell::default() }.into();
     c.CreateEffectFactory(&effect)?.CreateBrush()
 }
 
@@ -382,22 +347,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inset_pulls_the_panel_in_from_every_side() {
-        assert_eq!(inset(450.0, 810.0, 15.0), Rect { x: 15.0, y: 15.0, width: 420.0, height: 780.0 });
-    }
-
-    #[test]
-    fn inset_never_goes_negative() {
-        let r = inset(10.0, 10.0, 30.0);
-        assert_eq!((r.width, r.height), (0.0, 0.0));
-    }
-
-    #[test]
     fn the_rim_shows_what_is_further_in() {
         // A 100 wide tile bent by 10: its edge, 50 from the middle, shows what is 40 from the middle.
         assert!((50.0 / enlarge(100.0, 10.0) - 40.0).abs() < 0.001);
         // Tiny or empty pieces (a tile rising in) stay sane.
-        assert!(enlarge(0.0, 25.0).is_finite() && enlarge(4.0, 25.0) < 2.0);
+        assert!(enlarge(0.0, 25.0).is_finite() && enlarge(4.0, 25.0) < 4.0);
         assert_eq!((towards_rim(0, 6), towards_rim(5, 6)), (1.0, 0.0));
     }
 }

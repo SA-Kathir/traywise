@@ -610,6 +610,8 @@ export type ShapeRect = {
 	opacity: number | null,
 	/**  How much is scrolled out of sight at the left, top, right and bottom. */
 	cut: [(number | null), (number | null), (number | null), (number | null)],
+	/**  How far a press has lifted it, 0 to 1. */
+	lift: number | null,
 };
 
 export type ShortcutStatus = {

@@ -579,6 +579,8 @@ pub struct ShapeRect {
     opacity: f64,
     /// How much is scrolled out of sight at the left, top, right and bottom.
     cut: [f64; 4],
+    /// How far a press has lifted it, 0 to 1.
+    lift: f64,
 }
 
 /// Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
@@ -606,6 +608,7 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
                 radius: s.radius as f32 * scale,
                 opacity: s.opacity as f32,
                 cut: s.cut.map(|c| c as f32 * scale),
+                lift: s.lift as f32,
             })
             .collect();
         if let Err(e) = g.set_shapes(&list, scale) {
@@ -667,7 +670,7 @@ fn sync_glass(win: &WebviewWindow) {
             }
         }
         if let Some(g) = glass.as_mut()
-            && let Err(e) = g.set_panel(window, (GLASS_PAD * scale) as f32, scale as f32, settings.glass_clear)
+            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear)
         {
             eprintln!("glass panel failed: {e}");
         }
