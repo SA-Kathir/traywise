@@ -1,14 +1,20 @@
 //! The Glass look's glass.
 //!
-//! Every tile, card and bar is a lens over the desktop: clear or blurred in the middle, with a wide rim that bends
-//! what is behind it, like Apple's liquid glass. The panel between them has no glass: the desktop there is the real
-//! one, so you see it bend at each tile. Windows' own compositor draws it all from a live picture of the desktop
-//! (`desktop.rs`) that Traywise can place and scale but not read. The page above stays transparent and paints only
-//! thin tints, edges and shadows.
+//! Every tile, card and bar is a lens over the desktop, with a wide rim that bends what is behind it, like Apple's
+//! liquid glass. Windows' own compositor draws it all from a live picture of the desktop (`desktop.rs`) that Traywise
+//! can place and scale but not read. The page above stays transparent and paints only thin tints, edges and shadows.
+//! - Blurred: the panel is a frosted sheet, and the lenses on it are clearer than it is.
+//! - Clear: there is no panel, only the lenses, bent all the way to their middle so that what is behind them is too
+//!   smeared out to get in the way of the text.
 //!
-//! How: the picture is blurred once, unseen. Each lens is a stack of thin rings, one inside the other, and each ring
-//! is a live mirror of that picture, enlarged so that it shows what is further in the closer it is to the rim. Moving
-//! a lens only moves visuals. A pressed tile is a stronger lens (`Shape::lift`).
+//! How: the picture is blurred once a frame, unseen. Each lens is a stack of thin rings, one inside the other, and each
+//! ring shows that one picture, enlarged so that it shows what is further in the closer it is to the rim. A pressed
+//! tile is a stronger lens (`Shape::lift`).
+//!
+//! Careful: all of this runs in Windows' own compositor, so too much of it stalls the whole PC, not just Traywise.
+//! Mirrors of the blurred layer (blurred anew for each) stuttered, a picture of a picture froze the screen, and a grid of
+//! 170 patches a tile was too slow. Keep to one shared picture and about 30 pieces a tile, and test changes with a
+//! watchdog that stops the app.
 //!
 //! Where Windows won't give the picture (it isn't documented), the lenses use its documented blur instead: a host
 //! backdrop brush, already blurred, so there is little to see bending.
@@ -24,7 +30,7 @@ use windows::{
     System::DispatcherQueueController,
     UI::Composition::{
         CompositionEffectSourceParameter, CompositionRoundedRectangleGeometry, Compositor, ContainerVisual,
-        Desktop::DesktopWindowTarget, InsetClip, LayerVisual, RedirectVisual,
+        CompositionStretch, CompositionSurfaceBrush, CompositionVisualSurface, Desktop::DesktopWindowTarget, InsetClip, LayerVisual, SpriteVisual,
     },
     Win32::{
         Foundation::{E_BOUNDS, E_INVALIDARG, HWND, RECT},
@@ -40,26 +46,39 @@ use windows::{
     },
     core::{BOOL, GUID, HSTRING, Interface, PCWSTR, Result, h, implement},
 };
-use windows_numerics::{Vector2, Vector3};
+use windows_numerics::{Matrix3x2, Vector2, Vector3};
 
 use super::desktop::{self, Desktop};
 
 /// DWMWA_USE_HOSTBACKDROPBRUSH: lets a visual use the blurred desktop behind this window.
 const USE_HOST_BACKDROP_BRUSH: DWMWINDOWATTRIBUTE = DWMWINDOWATTRIBUTE(17);
 
-/// How many rings a lens has, how wide its bent rim is, and how far in the very edge looks (logical pixels).
+/// How many rings a lens has: about one a pixel, or the bend shows steps.
 const RINGS: usize = 28;
-const RIM: f32 = 22.0;
-const DEPTH: f32 = 40.0;
-/// How much the middle enlarges what is behind it, at rest and more when pressed.
-const ZOOM: f32 = 1.05;
+/// How much more a pressed tile enlarges what is behind its middle.
 const ZOOM_LIFTED: f32 = 0.16;
+/// The very edge looks at most this far towards a tile's middle, or details there are blown up along the rim.
+const REACH: f32 = 0.55;
+/// The frosted panel's blur and colour, as in `Optics`.
+const FROST: (f32, f32) = (26.0, 1.5);
 
-/// How much the glass blurs what is behind it (the blur's standard deviation in logical pixels), and how much it
-/// strengthens the colours, with the Blurred and the Clear glass.
-fn body(clear: bool) -> (f32, f32) {
-    if clear { (1.2, 1.15) } else { (6.0, 1.5) }
+/// What makes a lens, in logical pixels.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Optics {
+    /// The blur's standard deviation, and how much the colours are strengthened.
+    blur: f32,
+    colour: f32,
+    /// How wide the bent rim is, and at most how much of the tile's smaller side.
+    rim: f32,
+    share: f32,
+    /// How far in the very edge looks.
+    depth: f32,
+    /// How much the middle enlarges.
+    zoom: f32,
 }
+
+const BLURRED: Optics = Optics { blur: 3.0, colour: 1.35, rim: 30.0, share: 0.42, depth: 60.0, zoom: 1.1 };
+const CLEAR: Optics = Optics { blur: 2.2, colour: 1.15, rim: 60.0, share: 0.48, depth: 70.0, zoom: 1.1 };
 
 /// How far ring `k` of `n` is on its way to the rim: 1 at the rim, 0 in the middle.
 fn towards_rim(k: usize, n: usize) -> f32 {
@@ -82,8 +101,13 @@ pub struct Glass {
     /// What is behind the window, unseen itself: the live picture of the desktop, or Windows' own blur.
     behind: ContainerVisual,
     desktop: Option<Desktop>,
-    /// The same, blurred: what the lenses mirror.
+    /// The same, blurred, and the one picture of it that all rings show.
     blurred: LayerVisual,
+    picture: CompositionVisualSurface,
+    /// The frosted panel, blurred on its own, and its place in the window.
+    frost: LayerVisual,
+    frost_cut: InsetClip,
+    optics: Optics,
     tiles: Vec<Lens>,
 }
 
@@ -92,17 +116,16 @@ struct Lens {
     /// Where it is, and how much of it is cut off at the edges of what scrolls.
     frame: ContainerVisual,
     cut: InsetClip,
-    /// Its rings flattened into one picture, so it can fade as a whole.
-    group: LayerVisual,
     rings: Vec<Ring>,
     /// What it was last told, so nothing is asked of Windows while it stays the same.
     last: Option<(Shape, f32)>,
 }
 
 struct Ring {
-    hold: ContainerVisual,
+    sheet: SpriteVisual,
+    /// The picture, moved and enlarged for this ring.
+    view: CompositionSurfaceBrush,
     outline: CompositionRoundedRectangleGeometry,
-    mirror: RedirectVisual,
 }
 
 /// One tile, card or bar, in physical pixels in the window.
@@ -170,45 +193,63 @@ impl Glass {
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
         let root = compositor.CreateContainerVisual()?;
         target.SetRoot(&root)?;
-        // Always drawn, though never seen itself: a blur that starts hidden, shrunk or moved away may never
-        // draw when shown later.
+        // Always drawn, though never seen itself: a blur that starts hidden, shrunk or moved away may never draw when
+        // shown later.
         let unseen = compositor.CreateContainerVisual()?;
         unseen.SetOpacity(0.0)?;
         unseen.Children()?.InsertAtTop(&behind)?;
         root.Children()?.InsertAtTop(&unseen)?;
         let blurred = compositor.CreateLayerVisual()?;
-        let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
-        mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
-        blurred.Children()?.InsertAtTop(&mirror)?;
         unseen.Children()?.InsertAtTop(&blurred)?;
-        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, tiles: Vec::new() })
+        let frost = compositor.CreateLayerVisual()?;
+        let frost_cut = compositor.CreateInsetClip()?;
+        frost.SetClip(&frost_cut)?;
+        root.Children()?.InsertAtTop(&frost)?;
+        for layer in [&blurred, &frost] {
+            let mirror = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
+            mirror.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+            layer.Children()?.InsertAtTop(&mirror)?;
+        }
+        // Drawn once a frame, however many rings show it. (Mirrors of the layer itself had Windows blur it anew for
+        // every one, hundreds of times a frame: the whole screen stuttered.)
+        let picture = compositor.CreateVisualSurface()?;
+        picture.SetSourceVisual(&blurred)?;
+        let tiles = Vec::new();
+        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, picture, frost, frost_cut, optics: BLURRED, tiles })
     }
 
-    /// Shows what is behind `window` (its place on the screen): each time it opens or changes. `scale` is the
-    /// screen's (1.25 for 125 %).
-    pub fn set_window(&mut self, window: RECT, scale: f32, clear: bool) -> Result<()> {
+    /// Shows what is behind `window` (its place on the screen): each time it opens or changes. The frosted panel is
+    /// `margin` from the window's edges (the room its shadow needs). `scale` is the screen's (1.25 for 125 %).
+    pub fn set_window(&mut self, window: RECT, margin: f32, scale: f32, clear: bool) -> Result<()> {
         let size = Vector2 { X: (window.right - window.left) as f32, Y: (window.bottom - window.top) as f32 };
+        self.optics = if clear { CLEAR } else { BLURRED };
         self.behind.SetSize(size)?;
         self.blurred.SetSize(size)?;
+        self.picture.SetSourceSize(size)?;
+        self.frost.SetSize(size)?;
+        self.frost.SetIsVisible(!clear)?;
+        self.frost_cut.SetLeftInset(margin)?;
+        self.frost_cut.SetTopInset(margin)?;
+        self.frost_cut.SetRightInset(margin)?;
+        self.frost_cut.SetBottomInset(margin)?;
         if let Some(desktop) = &self.desktop {
             desktop.place(window)?;
-            let (blur, colour) = body(clear);
-            self.blurred.SetEffect(&blurring(&self.compositor, blur * scale, colour)?)?;
+            self.blurred.SetEffect(&blurring(&self.compositor, self.optics.blur * scale, self.optics.colour)?)?;
+            self.frost.SetEffect(&blurring(&self.compositor, FROST.0 * scale, FROST.1)?)?;
         }
-        self.tiles.iter_mut().try_for_each(|lens| lens.source_size(size))
+        self.tiles.iter_mut().for_each(|lens| lens.last = None);
+        Ok(())
     }
 
     /// Glass under these tiles, cards and bars, and no others. Pieces are made as needed and reused.
     pub fn set_shapes(&mut self, shapes: &[Shape], scale: f32) -> Result<()> {
         while self.tiles.len() < shapes.len() {
-            let mut lens = Lens::new(&self.compositor, &self.root, &self.blurred)?;
-            lens.source_size(self.blurred.Size()?)?;
-            self.tiles.push(lens);
+            self.tiles.push(Lens::new(&self.compositor, &self.root, &self.picture)?);
         }
         for (i, lens) in self.tiles.iter_mut().enumerate() {
             match shapes.get(i) {
                 Some(shape) => {
-                    lens.place(*shape, scale)?;
+                    lens.place(*shape, scale, self.optics)?;
                     lens.frame.SetIsVisible(true)?;
                 }
                 None => lens.frame.SetIsVisible(false)?,
@@ -219,68 +260,76 @@ impl Glass {
 
     /// No glass, for the other looks. What is behind keeps being drawn, unseen.
     pub fn hide(&mut self) -> Result<()> {
+        self.frost.SetIsVisible(false)?;
         self.set_shapes(&[], 1.0)
     }
 }
 
 impl Lens {
-    fn new(c: &Compositor, root: &ContainerVisual, source: &LayerVisual) -> Result<Self> {
+    fn new(c: &Compositor, root: &ContainerVisual, picture: &CompositionVisualSurface) -> Result<Self> {
         let frame = c.CreateContainerVisual()?;
         let cut = c.CreateInsetClip()?;
         frame.SetClip(&cut)?;
-        let group = c.CreateLayerVisual()?;
-        frame.Children()?.InsertAtTop(&group)?;
         let mut rings = Vec::new();
         for _ in 0..RINGS {
-            let hold = c.CreateContainerVisual()?;
-            let outline = c.CreateRoundedRectangleGeometry()?;
-            let clip = c.CreateGeometricClip()?;
-            clip.SetGeometry(&outline)?;
-            hold.SetClip(&clip)?;
-            let mirror = c.CreateRedirectVisualWithSourceVisual(source)?;
-            hold.Children()?.InsertAtTop(&mirror)?;
-            group.Children()?.InsertAtTop(&hold)?;
-            rings.push(Ring { hold, outline, mirror });
+            let sheet = c.CreateSpriteVisual()?;
+            let view = c.CreateSurfaceBrushWithSurface(picture)?;
+            view.SetStretch(CompositionStretch::None)?;
+            view.SetHorizontalAlignmentRatio(0.0)?;
+            view.SetVerticalAlignmentRatio(0.0)?;
+            sheet.SetBrush(&view)?;
+            frame.Children()?.InsertAtTop(&sheet)?;
+            rings.push(Ring { sheet, view, outline: c.CreateRoundedRectangleGeometry()? });
         }
         frame.SetIsVisible(false)?;
         root.Children()?.InsertAtTop(&frame)?;
-        Ok(Self { frame, cut, group, rings, last: None })
+        Ok(Self { frame, cut, rings, last: None })
     }
 
-    fn source_size(&mut self, size: Vector2) -> Result<()> {
-        self.last = None;
-        self.rings.iter().try_for_each(|ring| ring.mirror.SetSize(size))
-    }
-
-    fn place(&mut self, s: Shape, scale: f32) -> Result<()> {
-        if self.last.replace((s, scale)) == Some((s, scale)) {
+    fn place(&mut self, s: Shape, scale: f32, o: Optics) -> Result<()> {
+        let before = self.last.replace((s, scale));
+        if before == Some((s, scale)) {
             return Ok(());
         }
-        let size = Vector2 { X: s.width, Y: s.height };
+        // A tile that only moves (a page sliding by) keeps its rings and only shows another part of the picture.
+        let same_size = before.is_some_and(|(b, z)| z == scale && (b.width, b.height, b.radius) == (s.width, s.height, s.radius));
         self.frame.SetOffset(Vector3 { X: s.x, Y: s.y, Z: 0.0 })?;
-        self.frame.SetSize(size)?;
+        self.frame.SetOpacity(s.opacity)?;
+        self.frame.SetSize(Vector2 { X: s.width, Y: s.height })?;
         self.cut.SetLeftInset(s.cut[0])?;
         self.cut.SetTopInset(s.cut[1])?;
         self.cut.SetRightInset(s.cut[2])?;
         self.cut.SetBottomInset(s.cut[3])?;
-        self.group.SetSize(size)?;
-        self.group.SetOpacity(s.opacity)?;
-        // A small tile's rim is narrower, so there is always a middle.
-        let rim = (RIM * scale).min(s.width.min(s.height) * 0.4);
+        // A small tile's rim is narrower, and looks less far in: as far across as down, or a wide bar's ends would smear.
+        let small = s.width.min(s.height);
+        let rim = (o.rim * scale).min(small * o.share);
+        let depth = (o.depth * scale).min(small / 2.0 * REACH) * (1.0 + 0.3 * s.lift);
+        let zoom = o.zoom + ZOOM_LIFTED * s.lift;
         for (k, ring) in self.rings.iter().enumerate() {
             let t = towards_rim(k, RINGS);
             let e = (1.0 - t) * rim;
             let inner = Vector2 { X: (s.width - 2.0 * e).max(0.0), Y: (s.height - 2.0 * e).max(0.0) };
-            ring.hold.SetOffset(Vector3 { X: e, Y: e, Z: 0.0 })?;
-            ring.hold.SetSize(inner)?;
-            ring.outline.SetSize(inner)?;
-            let r = (s.radius.min(s.width / 2.0).min(s.height / 2.0) - e).max(0.0);
-            ring.outline.SetCornerRadius(Vector2 { X: r, Y: r })?;
-            let bend = DEPTH * t * t * scale * (1.0 + 0.5 * s.lift);
-            let zoom = ZOOM + ZOOM_LIFTED * s.lift;
-            ring.mirror.SetOffset(Vector3 { X: -s.x - e, Y: -s.y - e, Z: 0.0 })?;
-            ring.mirror.SetCenterPoint(Vector3 { X: s.x + s.width / 2.0, Y: s.y + s.height / 2.0, Z: 0.0 })?;
-            ring.mirror.SetScale(Vector3 { X: zoom * enlarge(inner.X, bend), Y: zoom * enlarge(inner.Y, bend), Z: 1.0 })?;
+            if !same_size {
+                ring.sheet.SetOffset(Vector3 { X: e, Y: e, Z: 0.0 })?;
+                ring.sheet.SetSize(inner)?;
+                // Past the corners the rings are plain rectangles, which cost Windows much less than rounded ones.
+                let r = s.radius.min(s.width / 2.0).min(s.height / 2.0) - e;
+                if r > 0.0 {
+                    ring.outline.SetSize(inner)?;
+                    ring.outline.SetCornerRadius(Vector2 { X: r, Y: r })?;
+                    let clip = ring.sheet.Compositor()?.CreateGeometricClip()?;
+                    clip.SetGeometry(&ring.outline)?;
+                    ring.sheet.SetClip(&clip)?;
+                } else {
+                    ring.sheet.SetClip(None)?;
+                }
+            }
+            // Enlarged about the tile's middle, which stays where it is.
+            let bend = depth * t * t;
+            let (x, y) = (zoom * enlarge(inner.X, bend), zoom * enlarge(inner.Y, bend));
+            let from = |at: f32, size: f32, by: f32| size / 2.0 - e - (at + size / 2.0) * by;
+            let (dx, dy) = (from(s.x, s.width, x), from(s.y, s.height, y));
+            ring.view.SetTransformMatrix(Matrix3x2 { M11: x, M12: 0.0, M21: 0.0, M22: y, M31: dx, M32: dy })?;
         }
         Ok(())
     }

@@ -670,7 +670,7 @@ fn sync_glass(win: &WebviewWindow) {
             }
         }
         if let Some(g) = glass.as_mut()
-            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear)
+            && let Err(e) = g.set_window(window, (GLASS_PAD * scale) as f32, scale as f32, settings.glass_clear)
         {
             eprintln!("glass panel failed: {e}");
         }
