@@ -308,11 +308,13 @@ The same layouts and sizes in Tint and Windows. What changes:
 Figma: v0.4 › Glass look. Styles in `src/shell/glass.css` and `glass-widgets.css`; the blur is `src-tauri/src/shell/glass.rs`.
 
 - **Always dark.** One dark look in Windows' light and dark mode.
-- **The window** is 16 px bigger than the panel all round (`GLASS_PAD` in `shell/panel.rs`), clear, so the panel can cast a shadow; the panel stays where it always was.
+- **No panel.** Only the pieces of glass float over the desktop. The window is 16 px bigger than the page all round (`GLASS_PAD` in `shell/panel.rs`), clear, for the tiles' shadows. The first-run page, which is text with no glass of its own, lies on a solid sheet.
 - **The glass** (`shell/glass.rs`, `shell/desktop.rs`): liquid glass. Every tile, card and bar, and the title's bar, is a lens over a live picture of the desktop that Windows draws and Traywise can't read. Its rim bends what is behind it: the closer to the edge, the further in it looks. Where Windows doesn't give the picture, the tiles use its ordinary blur.
-- **Blurred** (Settings › Background): the panel is a frosted sheet (blurred 26 px, tinted #0E1116 at 34 % over a black desktop, up to 68 % over a white one, from the brightness sample) with square corners, one even edge and a shadow. The tiles are clearer than it is (blurred 3 px, a 30 px rim that looks up to 60 px in), so the desktop comes through them, bent.
-- **Clear:** no panel at all: only the pieces of glass float over the desktop. They are bent all the way to the middle and dimmed (28 % to 70 %), so what is behind doesn't get in the way of the text. What would sit on the panel (Edit home's bar, a message) gets glass of its own.
-- **Tiles, cards and bars:** a faint white sheet (7 % → 3 %) on their glass, 12 px radius (9 px for what sits inside: tabs, buttons, segments), and in Vivid a soft drop shadow. The edge is white 12 %, 1.7 px, the same all the way round: a border, since an edge cut out of a gradient came out thinner round the corners.
+- **Frosted** (Settings › Appearance › Glass): blurred 10 px, its light evened out and its colours kept (`Tone` in `glass.rs`), under a milky tint (#343539, 30 % to 60 % from the brightness sample). What is behind comes through as soft patches of colour.
+- **Clear:** nearly sharp (2.2 px, so that words behind it don't compete with the ones on it), and dimmed (#0E1116, 28 % to 70 %).
+- **The bend** is the same in both: the middle is flat, and a narrow rim (20 px Frosted, 24 px Clear) bends steeply, looking up to 60 px in at the very edge. White text keeps at least 4.5:1 over a white page.
+- **What is not on a tile or a card** (Edit home's bar, a message) gets glass of its own.
+- **Tiles, cards and bars:** 12 px radius (9 px for what sits inside: tabs, buttons, segments), and in Vivid a soft drop shadow. The edge is white 12 %, 1.7 px, the same all the way round: a border, since an edge cut out of a gradient came out thinner round the corners.
 - **Selected or on:** tinted in the accent. Switches turn lit accent glass; slider fills are the accent as frosted glass.
 - **Style** (Settings › Appearance): **Soft** (default): a lit tile is tinted 15 % → 8 % with the accent, and its text and icons take it. **Vivid:** a lit tile is frosted glass held up to the light: milky in the accent, brightest at the top and along its edges, an accent edge, a faint glow under it, white text. Over a bright desktop its body darkens so the text reads. `.glass-vivid` in `glass.css`.
 - **No light on the rims:** a light inside the edge read as a white outline. A quiet even edge (white 12 %) and a dark line outside it (black 28 %) set a tile off instead.
@@ -321,8 +323,8 @@ Figma: v0.4 › Glass look. Styles in `src/shell/glass.css` and `glass-widgets.c
 - **Legibility:** tints are darker the brighter the desktop, and text on glass has a soft shadow.
 - **The title's buttons** are plain icons on its bar, with a box only when hovered or pressed.
 - **Accent:** its own choice in Settings (blue by default; green, amber, violet, red). `--tw-glass-accent` is the soft colour for text and rims, `--tw-glass-blue` the deeper one for lit glass. Focus's break phase takes a second colour.
-- **Bright desktops:** the one 8 × 8 brightness sample darkens the tints of the panel and of lit tiles over bright wallpapers. See the privacy note in CLAUDE.md.
-- **Energy saver:** Windows draws no blur while it's on, so the page switches to a solid frosted grey. Windows decides this when the app starts: Traywise restarts itself when it's switched off again (when the panel closes, and not while a Focus cycle or Keep awake is running).
+- **Bright desktops:** the one 8 × 8 brightness sample darkens the tints of all glass and of lit tiles over bright wallpapers. See the privacy note in CLAUDE.md.
+- **Energy saver:** Windows draws no blur while it's on, so every piece turns a solid grey. Windows decides this when the app starts: Traywise restarts itself when it's switched off again (when the panel closes, and not while a Focus cycle or Keep awake is running).
 
 ## Open questions
 
