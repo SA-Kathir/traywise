@@ -755,8 +755,17 @@
 .look-dot .graph-dots .off {
   fill: var(--tw-control-track);
 }
-.look-dot .graph-dots .now {
+.look-dot .graph-dots :is(.now, .up) {
   fill: var(--tw-accent-base);
+}
+.look-dot .net .stat-chip-value .num {
+  font-size: 20px;
+}
+.look-dot .disk-ring .stat-chip-value .num {
+  font-size: 13px;
+}
+.look-dot .disk-free {
+  color: var(--tw-text-secondary);
 }
 
 /* ---- Header ------------------------------------------------------------------------------- */

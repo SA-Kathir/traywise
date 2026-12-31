@@ -148,3 +148,26 @@ export function nearestSize(sizes: readonly string[], t: { w: number; h: number 
   const [w, h] = cellsOf(bySize.find((s) => area(s) >= t.w * t.h) ?? bySize[0]);
   return { w, h };
 }
+
+/** Tiles that no longer exist, and what replaced them (Download and Upload became Network). */
+const REPLACED: Record<string, string> = {
+  "system-monitor/download": "system-monitor/network",
+  "system-monitor/upload": "system-monitor/network",
+};
+
+/** The saved pages with every replaced tile renamed; a tile whose replacement is already on the
+ *  board (on any page, so both Download and Upload leave one Network) is dropped. */
+export function renameReplaced(pages: Placed[][]): Placed[][] {
+  const seen = new Set<string>();
+  return pages.map((page) =>
+    page.flatMap((t) => {
+      const id = REPLACED[t.id] ?? t.id;
+      if (id !== t.id) {
+        if (seen.has(id)) return [];
+        seen.add(id);
+        return [{ ...t, id }];
+      }
+      return [t];
+    }),
+  );
+}

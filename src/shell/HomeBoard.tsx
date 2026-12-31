@@ -5,7 +5,7 @@ import { defaultBoard, modules, tileModule, type Size } from "../modules";
 import { cycle, pairOrDefault, READING_CHOICES } from "../modules/system-monitor/readings";
 import { Guard } from "./Guard";
 import { useSettings } from "./SettingsContext";
-import { add, COLUMNS, compact, move, nearestSize, pack, remove, shift, type Placed } from "./board";
+import { add, COLUMNS, compact, move, nearestSize, pack, remove, renameReplaced, shift, type Placed } from "./board";
 import { groupOf, optionsOf } from "./options";
 import { Pending } from "./useLive";
 
@@ -53,7 +53,7 @@ export function newTile(id: string): Placed {
 export function pagesToShow(saved: Placed[][] | null, enabled: ModuleId[], auto: boolean): Placed[][] {
   if (!saved?.length) return [startingBoard(enabled)];
   const seen = new Set<string>();
-  return saved.map((page) => {
+  return renameReplaced(saved).map((page) => {
     const known = page.flatMap((t) => {
       const module = tileModule(t.id);
       const kind = enabled.includes(module) && !seen.has(t.id) && modules[module].tiles[kindOf(t.id)];
