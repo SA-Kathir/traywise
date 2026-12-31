@@ -177,7 +177,7 @@ function App() {
     return () => stop.forEach((s) => s());
   }, [glass]);
 
-  // Glass: dragging along the tab bar goes through the pages, each sliding in from its side.
+  // Picking or dragging along the tab bar goes through the pages, each sliding in from its side.
   const scroller = useRef<HTMLDivElement>(null);
   const slideFrom = useRef(0);
   useLayoutEffect(() => {
@@ -334,10 +334,9 @@ function App() {
           tabs={[{ id: "home", name: "Home", icon: HOME }, ...tabs.map((t) => ({ id: t, ...categories[t] }))]}
           value={view}
           onPick={(t, side) => {
-            slideFrom.current = settings.look === "glass" ? side : 0;
+            slideFrom.current = side;
             startTransition(() => (setView(t as "home" | Category), setGoTo(null)));
           }}
-          liquid={settings.look === "glass"}
         />
       )}
 

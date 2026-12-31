@@ -432,54 +432,12 @@ html.look-glass body::after {
   pointer-events: none;
 }
 
-/* ---- The liquid tab bar (Tabs.tsx, drop.ts) ------------------------------------------------------- */
+/* ---- The liquid tab bar (its shape and motion: liquid.css) -------------------------------------------- */
 
-.look-glass .tabs {
-  touch-action: none;
-}
-/* While the drop is lifted it stands for the lit tab, so no tab is lit or ringed under it. */
-.look-glass .tabs.lifted {
-  z-index: 2;
-}
-.look-glass .tabs.lifted .tabs-row button {
-  background: none;
-  box-shadow: none;
-  color: inherit;
-}
 .look-glass .tabs.lifted .tabs-row button::after {
   content: none;
 }
-.drop {
-  position: absolute;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-}
-.drop > * {
-  position: absolute !important;
-  inset: 0;
-  border-radius: inherit !important;
-}
-/* From the lit tab (--clear 0) to a drop of clearer glass in the same accent (1), and back as it settles. */
-.drop > .on {
-  opacity: calc(1 - var(--clear) * 0.45);
-}
-.drop-view {
-  overflow: hidden;
-}
-.drop-bent {
-  position: absolute;
-  inset: 0;
-  filter: url(#drop-bend);
-}
-.drop-bent .tabs-row {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-.drop > i {
-  opacity: var(--clear);
+.look-glass .drop > i {
   box-shadow:
     0 8px 18px -6px rgb(0 0 0 / 0.55),
     0 4px 16px -4px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent),

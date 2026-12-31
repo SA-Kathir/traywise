@@ -312,6 +312,13 @@
 .look-dot .tabs button.on {
   color: var(--tw-accent-text);
 }
+/* The drop (liquid.css): a plain ring, and the accent on the icons inside it. */
+.look-dot.panel .tabs.lifted .tabs-row button {
+  color: var(--tw-text-tertiary);
+}
+.look-dot.panel .tabs.lifted .drop .tabs-row button {
+  color: var(--tw-accent-text);
+}
 
 /* ---- List rows ------------------------------------------------------------------------------ */
 
