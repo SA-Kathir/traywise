@@ -200,7 +200,7 @@ There are no white specular highlights, no blobs and no refraction. The backgrou
 - **Status under the title** (Settings › Appearance, on by default): what matters on that page now: the date, the output and volume, the battery and power mode, the network, Keep awake.
 - **On a page, the cards are in order of use:** Volume mixer, Audio devices, Now playing · Displays, Power, System monitor · Wi-Fi, Bluetooth · Keep awake, Focus, Clock.
 - **Settings:** one line a setting: the name at the left, a small control at the right, and an (i) for what needs explaining. A paragraph under a setting is a sign that it should be simpler.
-- Icon tab bar, 36 px, at y 58: Home, Sound, System, Connect, Tools (only categories with a module on). The selected icon is in the accent colour; there's no track. Dragging along it goes through the pages, the accent sliding over the icons (in Tint and Windows, the lit tab slides).
+- Icon tab bar, at y 58: Home, Sound, System, Connect, Tools (only categories with a module on). A track pill with a 3 px inset, 32 px high, and the selected tab is the inverted pill, like the segmented control: something to take hold of. Dragging it along the bar goes through the pages (the same in Tint and Windows, each with its own lit tab).
 - The board starts at y 100. In edit mode, one slim edit bar (Auto-arrange, Reset, a "Pages 1/2" chip that opens the pages overview) replaces the tabs; Add tiles sits in the header beside Done.
 - Board grid (matches `.board`): 4 columns, 76 px square cells, 8 px gaps, 328 px wide. Sizes 1×1 76×76, 2×1 160×76, 4×1 328×76, 2×2 160×160, 4×2 328×160. Dot pads tiles 12 px all round.
 
