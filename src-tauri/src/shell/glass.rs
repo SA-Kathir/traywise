@@ -7,6 +7,9 @@
 //! - Frosted: strongly blurred, under a milky tint (glass.css).
 //! - Clear: nearly sharp.
 //!
+//! Over something plain there is nothing to blur or bend, so the lenses can show the wallpaper instead, and it can be a
+//! tray behind them (`settings::GlassWallpaper`).
+//!
 //! How: the picture is blurred once a frame, unseen. Each lens is a stack of thin rings, one inside the other, and each
 //! ring shows that one picture, enlarged so that it shows what is further in the closer it is to the rim. A pressed
 //! tile is a stronger lens (`Shape::lift`).
@@ -112,6 +115,9 @@ pub struct Glass {
     blurred: LayerVisual,
     picture: CompositionVisualSurface,
     optics: Optics,
+    /// What is behind, sharp, as a tray under the lenses.
+    tray: ContainerVisual,
+    tray_outline: CompositionRoundedRectangleGeometry,
     tiles: Vec<Lens>,
 }
 
@@ -212,24 +218,52 @@ impl Glass {
         // every one, hundreds of times a frame: the whole screen stuttered.)
         let picture = compositor.CreateVisualSurface()?;
         picture.SetSourceVisual(&blurred)?;
+        let tray = compositor.CreateContainerVisual()?;
+        let seen = compositor.CreateRedirectVisualWithSourceVisual(&behind)?;
+        seen.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+        tray.Children()?.InsertAtTop(&seen)?;
+        let tray_outline = compositor.CreateRoundedRectangleGeometry()?;
+        let clip = compositor.CreateGeometricClip()?;
+        clip.SetGeometry(&tray_outline)?;
+        tray.SetClip(&clip)?;
+        tray.SetIsVisible(false)?;
+        root.Children()?.InsertAtTop(&tray)?;
         let tiles = Vec::new();
-        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, picture, optics: FROSTED, tiles })
+        Ok(Self { _queue: queue, _target: target, compositor, root, behind, desktop, blurred, picture, optics: FROSTED, tray, tray_outline, tiles })
+    }
+
+    /// Whether it is made from the live picture of the desktop, which the wallpaper is part of.
+    pub fn live(&self) -> bool {
+        self.desktop.is_some()
     }
 
     /// Shows what is behind `window` (its place on the screen): each time it opens or changes. `scale` is the screen's
-    /// (1.25 for 125 %).
-    pub fn set_window(&mut self, window: RECT, scale: f32, clear: bool) -> Result<()> {
+    /// (1.25 for 125 %), and `wallpaper` how much of the wallpaper covers it (0 to 1).
+    pub fn set_window(&mut self, window: RECT, scale: f32, clear: bool, wallpaper: f32) -> Result<()> {
         let size = Vector2 { X: (window.right - window.left) as f32, Y: (window.bottom - window.top) as f32 };
         self.optics = if clear { CLEAR } else { FROSTED };
         self.behind.SetSize(size)?;
         self.blurred.SetSize(size)?;
         self.picture.SetSourceSize(size)?;
+        self.tray.SetSize(size)?;
         if let Some(desktop) = &self.desktop {
-            desktop.place(window)?;
+            desktop.place(window, wallpaper)?;
+            // How bright the wallpaper is isn't known (it is never read), so clear glass makes sure of its text itself.
+            self.optics.tone.gain = self.optics.tone.gain.min(1.0 - 0.4 * wallpaper);
             self.blurred.SetEffect(&blurring(&self.compositor, self.optics.blur * scale, self.optics.tone)?)?;
         }
         self.tiles.iter_mut().for_each(|lens| lens.last = None);
         Ok(())
+    }
+
+    /// Shows the tray at this place, or none.
+    pub fn set_tray(&self, tray: Option<Shape>) -> Result<()> {
+        let Some(s) = tray else { return self.tray.SetIsVisible(false) };
+        self.tray_outline.SetOffset(Vector2 { X: s.x, Y: s.y })?;
+        self.tray_outline.SetSize(Vector2 { X: s.width, Y: s.height })?;
+        self.tray_outline.SetCornerRadius(Vector2 { X: s.radius, Y: s.radius })?;
+        self.tray.SetOpacity(s.opacity)?;
+        self.tray.SetIsVisible(true)
     }
 
     /// Glass under these tiles, cards and bars, and no others. Pieces are made as needed and reused.
@@ -251,6 +285,7 @@ impl Glass {
 
     /// No glass, for the other looks. What is behind keeps being drawn, unseen.
     pub fn hide(&mut self) -> Result<()> {
+        self.set_tray(None)?;
         self.set_shapes(&[], 1.0)
     }
 }

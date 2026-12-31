@@ -22,6 +22,7 @@ use windows::{
                 DWM_TNP_VISIBLE, DWMWA_CLOAK, DwmSetWindowAttribute,
             },
         },
+        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect},
         System::{
             LibraryLoader::{GetModuleHandleW, GetProcAddress},
             SystemInformation::OSVERSIONINFOW,
@@ -68,6 +69,8 @@ pub struct Desktop {
     asker: HWND,
     /// The whole screen (every monitor), moved so the part behind the panel is in view.
     screen: ContainerVisual,
+    /// The wallpaper once more, over the windows: the whole of it, fitted to the panel.
+    fitted: ContainerVisual,
     windows: isize,
     update: UpdateWindows,
 }
@@ -115,7 +118,7 @@ impl Desktop {
 
             let asker = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None)?;
             // From here on dropping it closes the hidden window.
-            let mut desktop = Self { panel, asker, screen: compositor.CreateContainerVisual()?, windows: 0, update };
+            let mut desktop = Self { panel, asker, screen: compositor.CreateContainerVisual()?, fitted: compositor.CreateContainerVisual()?, windows: 0, update };
             let yes = BOOL(1);
             let _ = ShowWindow(asker, SW_SHOWNOACTIVATE); // cloaked right away: shown to Windows, but not to anyone
             DwmSetWindowAttribute(asker, DWMWA_CLOAK, &yes as *const _ as *const c_void, size_of::<BOOL>() as u32)?;
@@ -133,26 +136,40 @@ impl Desktop {
                 fVisible: true.into(),
                 fSourceClientAreaOnly: false.into(),
             };
-            let (mut wallpaper, mut windows, mut id) = (std::ptr::null_mut(), std::ptr::null_mut(), 0);
-            thumbnail(panel, shell, OF_DESKTOP, &properties, device.as_raw(), &mut wallpaper, &mut id).ok()?;
-            let wallpaper: Visual = IUnknown::from_raw(wallpaper).cast()?;
+            for into in [&desktop.screen, &desktop.fitted] {
+                let (mut wallpaper, mut id) = (std::ptr::null_mut(), 0);
+                thumbnail(panel, shell, OF_DESKTOP, &properties, device.as_raw(), &mut wallpaper, &mut id).ok()?;
+                into.Children()?.InsertAtTop(&IUnknown::from_raw(wallpaper).cast::<Visual>()?)?;
+            }
+            let mut windows = std::ptr::null_mut();
             create(asker, device.as_raw(), &mut windows, &mut desktop.windows).ok()?;
             let windows: Visual = IUnknown::from_raw(windows).cast()?;
-            desktop.screen.Children()?.InsertAtTop(&wallpaper)?;
             desktop.screen.Children()?.InsertAtTop(&windows)?;
             into.Children()?.InsertAtTop(&desktop.screen)?;
+            into.Children()?.InsertAtTop(&desktop.fitted)?;
             Ok(desktop)
         }
     }
 
-    /// Shows the part of the desktop behind `window` (its place on the screen), with the windows open now.
-    pub fn place(&self, window: RECT) -> Result<()> {
+    /// Shows the part of the desktop behind `window` (its place on the screen), with the windows open now,
+    /// and over it, `wallpaper` strong (0 to 1), the wallpaper of the screen it is on, all of it.
+    pub fn place(&self, window: RECT, wallpaper: f32) -> Result<()> {
         // Always the whole screen: Windows ignores, without an error, an area that is partly off it, and the
         // panel's margin can be.
         let mut all = RECT::default();
         unsafe {
             GetWindowRect(GetShellWindow(), &mut all)?;
             self.screen.SetOffset(Vector3 { X: (all.left - window.left) as f32, Y: (all.top - window.top) as f32, Z: 0.0 })?;
+            let mut monitor = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+            GetMonitorInfoW(MonitorFromRect(&window, MONITOR_DEFAULTTONEAREST), &mut monitor).ok()?;
+            let m = monitor.rcMonitor;
+            let (w, h) = ((window.right - window.left) as f32, (window.bottom - window.top) as f32);
+            let by = (w / (m.right - m.left) as f32).max(h / (m.bottom - m.top) as f32);
+            // The middle of the screen in the middle of the panel.
+            let (x, y) = ((m.left + m.right) as f32 / 2.0 - all.left as f32, (m.top + m.bottom) as f32 / 2.0 - all.top as f32);
+            self.fitted.SetScale(Vector3 { X: by, Y: by, Z: 1.0 })?;
+            self.fitted.SetOffset(Vector3 { X: w / 2.0 - x * by, Y: h / 2.0 - y * by, Z: 0.0 })?;
+            self.fitted.SetOpacity(wallpaper)?;
             let without = [self.panel, self.asker];
             let size = SIZE { cx: all.right - all.left, cy: all.bottom - all.top };
             (self.update)(self.windows, std::ptr::null(), 0, without.as_ptr(), without.len() as u32, &all, &size, 1).ok()

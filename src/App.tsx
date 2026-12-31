@@ -15,6 +15,7 @@ import { SettingsPage, useSave } from "./shell/Settings";
 import { SettingsContext } from "./shell/SettingsContext";
 import { Setup } from "./shell/Setup";
 import { Tabs } from "./shell/Tabs";
+import { Title } from "./shell/Title";
 import { UpdateNotice, WhatsNew } from "./shell/UpdateNotice";
 import "./shell/liquid.css";
 import "./shell/dot.css";
@@ -253,6 +254,17 @@ function App() {
           ? "Modules"
           : categories[view].name;
 
+  const name = (
+    <h1
+      ref={heading}
+      tabIndex={-1}
+      className={view === "home" && enabled.length > 0 && !editHome ? "grow wordmark" : "grow"}
+      title={editHome ? (pages.length > 1 ? "Drag to move, or to another page" : "Drag to move, corner to resize") : undefined}
+    >
+      {title}
+    </h1>
+  );
+
   const panelClass = `panel ${lookClass}`;
 
   if (!settings.onboarded) {
@@ -266,6 +278,7 @@ function App() {
   return (
     <SettingsContext.Provider value={{ settings, save, showTile }}>
     <main className={`${panelClass} fixed`}>
+      {glass && settings.glassWallpaper === "tray" && <div className="glass-tray" />}
       <header className="row">
         {!tabbed && !editHome && (
           <button
@@ -277,14 +290,13 @@ function App() {
             {BACK}
           </button>
         )}
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className={view === "home" && enabled.length > 0 && !editHome ? "grow wordmark" : "grow"}
-          title={editHome ? (pages.length > 1 ? "Drag to move, or to another page" : "Drag to move, corner to resize") : undefined}
-        >
-          {title}
-        </h1>
+        {glass && tabbed && enabled.length > 0 ? (
+          <Title view={view} enabled={enabled} line={settings.glassLine}>
+            {name}
+          </Title>
+        ) : (
+          name
+        )}
         {editHome && (
           <>
             <button className="add-tiles" onClick={() => setAdding(true)}>

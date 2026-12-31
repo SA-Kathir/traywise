@@ -123,6 +123,30 @@ export function SettingsPage(props: Props) {
           </Row>
         )}
         {settings.look === "glass" && (
+          <Row label="Your wallpaper" desc="In the tiles: when there is nothing much behind them" stacked>
+            <Pick
+              label="Your wallpaper"
+              options={[
+                { id: "tiles", label: "In the tiles" },
+                { id: "tray", label: "As a tray" },
+                { id: "off", label: "Off" },
+              ]}
+              value={settings.glassWallpaper}
+              onChange={(glassWallpaper) => save({ ...settings, glassWallpaper })}
+            />
+          </Row>
+        )}
+        {settings.look === "glass" && (
+          <Row label="Line under the title" desc="What matters on each page, now">
+            <input
+              type="checkbox"
+              aria-label="Line under the title"
+              checked={settings.glassLine}
+              onChange={(e) => save({ ...settings, glassLine: e.target.checked })}
+            />
+          </Row>
+        )}
+        {settings.look === "glass" && (
           <Row label="Style" stacked>
             <Pick
               label="Style"

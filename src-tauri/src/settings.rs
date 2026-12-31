@@ -32,6 +32,10 @@ pub struct Settings {
     /// Glass: Vivid (accent rims, tinted lit tiles, shadows) instead of the default Soft.
     #[serde(default)]
     pub glass_vivid: bool,
+    /// Glass: where it shows your wallpaper, whatever window is behind the panel.
+    pub glass_wallpaper: GlassWallpaper,
+    /// Glass: a line under each page's title with what matters there now.
+    pub glass_line: bool,
     /// Dot: a plain gradient behind the tiles instead of the dot grid.
     pub plain_background: bool,
     /// Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M".
@@ -81,6 +85,18 @@ pub struct Settings {
     pub focus_dnd_focus: bool,
     /// Focus: keep Do not disturb on during rests too.
     pub focus_dnd_rest: bool,
+}
+
+/// Where the Glass look shows your wallpaper.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GlassWallpaper {
+    /// In the tiles, while what is behind the panel is plain (an empty window has nothing to bend).
+    #[default]
+    Tiles,
+    /// Always, as a tray behind the tiles.
+    Tray,
+    Off,
 }
 
 /// How the Focus tiles draw the countdown.
@@ -151,6 +167,8 @@ impl Default for Settings {
             glass_accent: Accent::Blue,
             glass_clear: false,
             glass_vivid: false,
+            glass_wallpaper: GlassWallpaper::Tiles,
+            glass_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Alt+M".into(),
             lower_volume_on_unplug: false,
@@ -371,7 +389,7 @@ pub fn set_settings(
     // panel, so don't do it for every other save (like each tile moved on the home board).
     let reframe = {
         let mut current = state.current.lock().unwrap();
-        let reframe = current.look != settings.look || current.transparent != settings.transparent || current.glass_clear != settings.glass_clear;
+        let reframe = current.look != settings.look || current.transparent != settings.transparent || current.glass_clear != settings.glass_clear || current.glass_wallpaper != settings.glass_wallpaper;
         *current = settings;
         reframe
     };
@@ -418,6 +436,8 @@ mod tests {
             glass_accent: Accent::Violet,
             glass_clear: true,
             glass_vivid: true,
+            glass_wallpaper: GlassWallpaper::Tray,
+            glass_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Shift+F9".into(),
             lower_volume_on_unplug: true,

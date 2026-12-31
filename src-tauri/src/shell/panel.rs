@@ -2,7 +2,7 @@
 
 use std::ffi::c_void;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri_specta::Event;
@@ -26,7 +26,7 @@ use windows::core::BOOL;
 use super::glass::{self, Glass};
 use super::webview;
 use crate::module::Modules;
-use crate::settings::{EdgeSide, Look, Settings, SettingsState};
+use crate::settings::{EdgeSide, GlassWallpaper, Look, Settings, SettingsState};
 
 const LABEL: &str = "panel";
 /// A tray click right after the panel lost focus is the same click that closed it, so ignore it.
@@ -60,6 +60,8 @@ pub struct PanelState {
     ready: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     /// The Glass look's blur, while that look is on.
     glass: Mutex<Option<Glass>>,
+    /// How plain it was behind the panel as it opened, 0 to 100 (`Behind::plain`).
+    plain: AtomicU8,
 }
 
 pub fn create(app: &tauri::App) -> tauri::Result<()> {
@@ -243,12 +245,16 @@ fn show(win: &WebviewWindow) {
     webview::set_active(win, true);
     let hover = win.state::<PanelState>().hover.load(Ordering::Relaxed);
     place(win, hover);
-    sync_glass(win);
     // Before showing it, so the sample is of what's behind the panel, not the panel.
     let settings = win.state::<SettingsState>().get();
-    // Only Glass uses the number, for how dark its tint has to be (glass.css).
     let sampled = settings.look == Look::Glass;
-    let backdrop = if sampled { win.hwnd().ok().and_then(backdrop_brightness) } else { None };
+    let behind = if sampled { win.hwnd().ok().and_then(sample_behind) } else { None };
+    win.state::<PanelState>().plain.store(behind.map_or(0, |b| b.plain), Ordering::Relaxed);
+    sync_glass(win);
+    // For how dark the tint has to be (glass.css). Where the wallpaper covers what is behind, that is unknown: medium.
+    let live = win.state::<PanelState>().glass.lock().unwrap().as_ref().is_some_and(Glass::live);
+    let covered = if live { wallpaper_strength(win, &settings) } else { 0.0 };
+    let backdrop = behind.map(|b| (f32::from(b.brightness) * (1.0 - covered) + 50.0 * covered).round() as u8);
     if hover {
         // Shown without taking the keyboard, so typing elsewhere carries on; a click gives it focus.
         // (SW_SHOWNOACTIVATE also un-minimises.)
@@ -302,10 +308,19 @@ pub struct PanelShown {
     pub no_blur: bool,
 }
 
-/// How bright the screen is where the panel will appear: Windows shrinks that area to an 8 × 8
-/// sample, which is averaged to one number and then deleted. Nothing is kept or sent anywhere.
+/// What the screen is like where the panel will appear.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Behind {
+    /// 0 black to 100 white.
+    brightness: u8,
+    /// 0 colourful or varied, 100 plain.
+    plain: u8,
+}
+
+/// Windows shrinks the area where the panel will appear to an 8 × 8 sample, which becomes two numbers and is then
+/// deleted. Nothing is kept or sent anywhere.
 /// (The owner allowed this for see-through looks only, and it's only done for the one that uses it; see CLAUDE.md.)
-fn backdrop_brightness(hwnd: HWND) -> Option<u8> {
+fn sample_behind(hwnd: HWND) -> Option<Behind> {
     let mut r = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
     let mut pixels = [0u8; 8 * 8 * 4];
@@ -335,7 +350,7 @@ fn backdrop_brightness(hwnd: HWND) -> Option<u8> {
         ReleaseDC(None, screen);
         drawn && lines == 8
     };
-    copied.then(|| brightness(&pixels))
+    copied.then(|| Behind { brightness: brightness(&pixels), plain: plain(&pixels) })
 }
 
 /// The average perceived brightness of BGRA pixels, 0 to 100.
@@ -343,6 +358,29 @@ fn brightness(bgra: &[u8]) -> u8 {
     let n = (bgra.len() / 4).max(1) as f64;
     let sum: f64 = bgra.as_chunks::<4>().0.iter().map(|p| 0.0722 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.2126 * f64::from(p[2])).sum();
     (sum / n / 255.0 * 100.0).round() as u8
+}
+
+/// How plain BGRA pixels are, 0 to 100, from how far they are from their average colour (as a share of full brightness):
+/// plain up to 4 %, not at all from 10 %.
+fn plain(bgra: &[u8]) -> u8 {
+    let pixels = bgra.as_chunks::<4>().0;
+    let n = pixels.len().max(1) as f64;
+    let spread = (0..3)
+        .map(|c| {
+            let mean = pixels.iter().map(|p| f64::from(p[c])).sum::<f64>() / n;
+            (pixels.iter().map(|p| (f64::from(p[c]) - mean).powi(2)).sum::<f64>() / n).sqrt()
+        })
+        .fold(0.0, f64::max);
+    ((0.10 - spread / 255.0) / 0.06 * 100.0).clamp(0.0, 100.0).round() as u8
+}
+
+/// How much of the glass's picture the wallpaper covers, 0 to 1.
+fn wallpaper_strength(win: &WebviewWindow, settings: &Settings) -> f32 {
+    match settings.glass_wallpaper {
+        GlassWallpaper::Tiles => f32::from(win.state::<PanelState>().plain.load(Ordering::Relaxed)) / 100.0,
+        GlassWallpaper::Tray => 1.0,
+        GlassWallpaper::Off => 0.0,
+    }
 }
 
 fn hide(win: &WebviewWindow) {
@@ -581,6 +619,8 @@ pub struct ShapeRect {
     cut: [f64; 4],
     /// How far a press has lifted it, 0 to 1.
     lift: f64,
+    /// Not a piece of glass but the tray behind them all.
+    tray: bool,
 }
 
 /// Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
@@ -598,8 +638,9 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
             return;
         };
         let scale = w.scale_factor().unwrap_or(1.0) as f32;
-        let list: Vec<glass::Shape> = shapes
-            .iter()
+        let (tray, pieces): (Vec<ShapeRect>, Vec<ShapeRect>) = shapes.into_iter().partition(|s| s.tray);
+        let physical = |list: Vec<ShapeRect>| -> Vec<glass::Shape> {
+            list.iter()
             .map(|s| glass::Shape {
                 x: s.x as f32 * scale,
                 y: s.y as f32 * scale,
@@ -610,8 +651,9 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
                 cut: s.cut.map(|c| c as f32 * scale),
                 lift: s.lift as f32,
             })
-            .collect();
-        if let Err(e) = g.set_shapes(&list, scale) {
+            .collect()
+        };
+        if let Err(e) = g.set_tray(physical(tray).pop()).and_then(|()| g.set_shapes(&physical(pieces), scale)) {
             eprintln!("glass shapes failed: {e}");
         }
     });
@@ -670,7 +712,7 @@ fn sync_glass(win: &WebviewWindow) {
             }
         }
         if let Some(g) = glass.as_mut()
-            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear)
+            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear, wallpaper_strength(&w, &settings))
         {
             eprintln!("glass panel failed: {e}");
         }
@@ -745,6 +787,14 @@ mod tests {
         assert_eq!(super::brightness(&[0, 0, 0, 255].repeat(64)), 0);
         assert_eq!(super::brightness(&[255, 255, 255, 255].repeat(64)), 100);
         assert_eq!(super::brightness(&[0, 255, 0, 255, 0, 0, 0, 255].repeat(32)), 36); // half bright green
+    }
+
+    #[test]
+    fn plain() {
+        assert_eq!(super::plain(&[0, 0, 0, 255].repeat(64)), 100, "a black window");
+        assert_eq!(super::plain(&[250, 250, 250, 255, 238, 238, 238, 255].repeat(32)), 100, "a page of text");
+        assert_eq!(super::plain(&[0, 0, 200, 255, 200, 0, 0, 255].repeat(32)), 0, "colours as bright as each other");
+        assert_eq!(super::plain(&[]), 100);
     }
 }
 

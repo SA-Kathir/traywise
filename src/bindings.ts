@@ -317,6 +317,13 @@ export type FocusStyle =
 /**  An hourglass of dots. */
 "hourglass";
 
+/**  Where the Glass look shows your wallpaper. */
+export type GlassWallpaper = 
+/**  In the tiles, while what is behind the panel is plain (an empty window has nothing to bend). */
+"tiles" | 
+/**  Always, as a tray behind the tiles. */
+"tray" | "off";
+
 /**  Sent to the UI whenever the state changes. */
 export type KeepAwakeChanged = KeepAwakeState;
 
@@ -534,6 +541,10 @@ export type Settings = {
 	glassClear?: boolean,
 	/**  Glass: Vivid (accent rims, tinted lit tiles, shadows) instead of the default Soft. */
 	glassVivid?: boolean,
+	/**  Glass: where it shows your wallpaper, whatever window is behind the panel. */
+	glassWallpaper: GlassWallpaper,
+	/**  Glass: a line under each page's title with what matters there now. */
+	glassLine: boolean,
 	/**  Dot: a plain gradient behind the tiles instead of the dot grid. */
 	plainBackground: boolean,
 	/**  Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M". */
@@ -612,6 +623,8 @@ export type ShapeRect = {
 	cut: [(number | null), (number | null), (number | null), (number | null)],
 	/**  How far a press has lifted it, 0 to 1. */
 	lift: number | null,
+	/**  Not a piece of glass but the tray behind them all. */
+	tray: boolean,
 };
 
 export type ShortcutStatus = {
