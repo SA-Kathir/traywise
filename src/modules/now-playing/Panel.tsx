@@ -29,23 +29,15 @@ const REPEAT_ONE = String.fromCodePoint(0xe8ed);
 const useNowPlaying = () => useLive(commands.nowPlayingState, events.nowPlayingChanged);
 const control = (s: MediaSession, action: MediaAction) => commands.nowPlayingControl(s.key, action);
 
-/** Home tile: what Windows' current app is playing. 1×1 is play/pause; 2×1 adds the progress; 2×2
+/** Home tile: what Windows' current app is playing. 2×1 is play/pause and the progress; 2×2
  *  the artwork, skip and time; 4×2 large artwork and every control. */
 export function Tiles({ size, open }: TileProps) {
   const state = useNowPlaying();
   if (!state) return null;
   const s = state.sessions.find((x) => x.key === state.current) ?? state.sessions[0];
-  if (!s || size === "1x1")
+  if (!s)
     return (
-      <Tile
-        size={size}
-        icon={s?.playing ? PAUSE : s ? PLAY : nowPlaying.icon}
-        label={s ? s.title || s.app : "Now playing"}
-        detail={!s ? "Not playing" : s.playing ? "Playing" : "Paused"}
-        on={s?.playing}
-        onToggle={s?.can.playPause ? () => control(s, "playPause") : undefined}
-        onOpen={open}
-      />
+      <Tile size={size} icon={nowPlaying.icon} label="Now playing" detail="Not playing" onOpen={open} />
     );
   return (
     <div className={`tile media size-${size}`}>
