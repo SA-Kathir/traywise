@@ -3,10 +3,10 @@ import { type Drop, makeDrop } from "./drop";
 
 export type Tab = { id: string; name: string; icon: string };
 
-/** The category bar. The lit tab lifts into a drop that can be dragged along the bar, through the pages
- *  (drop.ts); at rest it is a plain bar.
+/** The category bar. The lit tab can be dragged along the bar, through the pages (drop.ts); `liquid` (the
+ *  Glass look) makes it a drop of clear glass on the way.
  *  `onPick` also gets which side the new tab is on: 1 to the right of the last, -1 to its left. */
-export function Tabs({ tabs, value, onPick }: { tabs: Tab[]; value: string; onPick: (id: string, side: number) => void }) {
+export function Tabs({ tabs, value, onPick, liquid }: { tabs: Tab[]; value: string; onPick: (id: string, side: number) => void; liquid: boolean }) {
   const nav = useRef<HTMLElement>(null);
   const drop = useRef<Drop | null>(null);
   const pick = useRef<(i: number) => void>(() => {});
@@ -26,13 +26,13 @@ export function Tabs({ tabs, value, onPick }: { tabs: Tab[]; value: string; onPi
   const ids = tabs.map((t) => t.id).join();
   useEffect(() => {
     if (!nav.current) return;
-    const made = makeDrop(nav.current, (i) => pick.current(i));
+    const made = makeDrop(nav.current, (i) => pick.current(i), liquid);
     drop.current = made;
     return () => {
       drop.current = null;
       made.remove();
     };
-  }, [ids]);
+  }, [liquid, ids]);
   // The page changed: a drop that was waiting for its tab to light up can go.
   useEffect(() => drop.current?.settle(), [value]);
 

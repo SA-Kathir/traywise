@@ -437,7 +437,17 @@ html.look-glass body::after {
 .look-glass .tabs.lifted .tabs-row button::after {
   content: none;
 }
+/* From the lit tab (--clear 0) to a drop of clearer glass in the same accent (1), and back as it settles. */
+.look-glass .drop > .on {
+  opacity: calc(1 - var(--clear) * 0.45);
+}
+.look-glass .drop-bent {
+  position: absolute;
+  inset: 0;
+  filter: url(#drop-bend);
+}
 .look-glass .drop > i {
+  opacity: var(--clear);
   box-shadow:
     0 8px 18px -6px rgb(0 0 0 / 0.55),
     0 4px 16px -4px color-mix(in srgb, var(--tw-glass-blue) 60%, transparent),

@@ -1,14 +1,15 @@
-/** The tab bar's drop: a clear lens that lifts off the lit tab, follows the pointer along the
- *  tab bar, picking each tab it passes, and settles as the lit tab again.
+/** The tab bar's drop: the lit tab comes loose, follows the pointer along the tab bar, picking each tab it
+ *  passes, and settles again. In the Glass look (`liquid`) it lifts into a lens of clear glass on the way; in
+ *  the other looks it keeps the lit tab's own size and style.
  *
- *  It shows a second copy of the icons, enlarged and bent towards its rim, and cuts the real ones away
+ *  The lens shows a second copy of the icons, enlarged and bent towards its rim, and cuts the real ones away
  *  under itself so nothing is seen twice. Only the page's own icons are bent: the desktop behind the panel
  *  is drawn by Windows and never reaches the page. Nothing exists or runs while the drop is at rest. */
 
 /** The drop's size when fully lifted, in px; how much it enlarges, and how far its rim bends (px). */
 const WIDTH = 86;
 const HEIGHT = 48;
-/** Its corners, fully lifted (px): twice the lit tab's, up to this. */
+/** Its corners, fully lifted (px); at rest it has the lit tab's. */
 const RADIUS = 16;
 const ZOOM = 1.28;
 const BEND = 9.5;
@@ -89,7 +90,7 @@ function bendFilter() {
 
 /** Gives `nav` (the tab bar) its drop. `pick` is called with each tab it is pressed on, dragged over or
  *  let go on. */
-export function makeDrop(nav: HTMLElement, pick: (i: number) => void): Drop {
+export function makeDrop(nav: HTMLElement, pick: (i: number) => void, liquid: boolean): Drop {
   const row = nav.firstElementChild as HTMLElement;
   const buttons = [...row.children] as HTMLElement[];
   const middle = (b: HTMLElement) => row.offsetLeft + b.offsetLeft + b.offsetWidth / 2;
@@ -123,9 +124,9 @@ export function makeDrop(nav: HTMLElement, pick: (i: number) => void): Drop {
     el.style.cssText = `width:${w}px;height:${h}px;transform:translate(${left}px,${top}px);--clear:${clear}`;
     copy.style.width = `${row.offsetWidth}px`;
     copy.style.transform = `translate(${w / 2 - (x.v - row.offsetLeft) * zoom}px,${h / 2 - (cy - row.offsetTop) * zoom}px) scale(${zoom})`;
-    bendFilter().set(w, h, BEND * t);
+    if (liquid) bendFilter().set(w, h, BEND * t);
     // The real icons are cut away under it: the whole row, minus its outline.
-    const r = mix(Math.min(corner, small.offsetHeight / 2), Math.min(corner * 2, RADIUS), clear);
+    const r = mix(Math.min(corner, small.offsetHeight / 2), RADIUS, clear);
     el.style.borderRadius = `${r}px`;
     const [a, b, c, d] = [left - row.offsetLeft + r, left - row.offsetLeft + w - r, top - row.offsetTop, top - row.offsetTop + h];
     row.style.clipPath = `path(evenodd,"M-20-20H${row.offsetWidth + 20}V${row.offsetHeight + 20}H-20ZM${a} ${c}H${b}a${r} ${r} 0 0 1 ${r} ${r}V${d - r}a${r} ${r} 0 0 1 ${-r} ${r}H${a}a${r} ${r} 0 0 1 ${-r} ${-r}V${c + r}a${r} ${r} 0 0 1 ${r} ${-r}Z")`;
@@ -180,7 +181,7 @@ export function makeDrop(nav: HTMLElement, pick: (i: number) => void): Drop {
       x.v = x.to = middle(buttons[target]);
       x.speed = lift.v = lift.speed = pull.v = pull.speed = 0;
     }
-    lift.to = 1;
+    lift.to = liquid ? 1 : 0;
   }
 
   function down(e: PointerEvent) {
@@ -205,7 +206,7 @@ export function makeDrop(nav: HTMLElement, pick: (i: number) => void): Drop {
       dragged = true;
       const at = ev.clientX - edge;
       const over = at < 0 ? at : at > width ? at - width : 0;
-      pull.to = Math.sign(over) * PULL * (1 - 1 / (Math.abs(over) / 40 + 1));
+      if (liquid) pull.to = Math.sign(over) * PULL * (1 - 1 / (Math.abs(over) / 40 + 1));
       x.to = clamp(at, first, end) - pull.to * 1.2; // held back a little, so it stays inside the panel
       if (nearest(at) !== target) pick((target = nearest(at)));
       wake();

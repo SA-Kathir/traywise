@@ -337,6 +337,7 @@ function App() {
             slideFrom.current = side;
             startTransition(() => (setView(t as "home" | Category), setGoTo(null)));
           }}
+          liquid={glass}
         />
       )}
 

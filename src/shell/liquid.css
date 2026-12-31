@@ -1038,6 +1038,7 @@ input[type="checkbox"]:disabled {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 .tabs-row {
+  position: relative;
   display: flex;
   gap: 2px;
 }
@@ -1059,12 +1060,12 @@ input[type="checkbox"]:disabled {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-/* The lit tab lifts into a drop you can drag along the bar (Tabs.tsx, drop.ts). */
+/* The lit tab can be dragged along the bar (Tabs.tsx, drop.ts): `.drop` stands for it as it moves. */
 .tabs {
   position: relative;
   touch-action: none;
 }
-/* While the drop is lifted it stands for the lit tab, so no tab is lit under it. */
+/* So no tab is lit under it. */
 .tabs.lifted {
   z-index: 2;
 }
@@ -1084,29 +1085,14 @@ input[type="checkbox"]:disabled {
   inset: 0;
   border-radius: inherit !important;
 }
-/* From the lit tab (--clear 0) to a clearer drop in the same accent (1), and back as it settles. */
-.drop > .on {
-  opacity: calc(1 - var(--clear) * 0.45);
-}
 .drop-view {
   overflow: hidden;
-}
-.drop-bent {
-  position: absolute;
-  inset: 0;
-  filter: url(#drop-bend);
 }
 .drop-bent .tabs-row {
   position: absolute;
   left: 0;
   top: 0;
   transform-origin: 0 0;
-}
-.drop > i {
-  opacity: var(--clear);
-  box-shadow:
-    0 6px 14px -6px rgb(0 0 0 / 0.45),
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, rgb(var(--ink)));
 }
 
 /* Settings' Modules row: the only thing in its card. */
