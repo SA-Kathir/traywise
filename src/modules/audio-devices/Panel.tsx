@@ -44,8 +44,8 @@ export function Tiles({ kind, size, open }: TileProps) {
         size={size}
         icon={muted ? MIC_OFF : MIC}
         label="Microphones"
-        detail={muted === null ? "None" : muted ? "All muted" : "Live"}
-        on={muted === true}
+        detail={muted === null ? "None" : muted ? "Muted" : "On"}
+        on={muted === false}
         onToggle={muted === null ? undefined : () => muteMics(!muted)}
         onOpen={open}
       />
