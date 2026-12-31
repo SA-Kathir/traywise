@@ -76,7 +76,7 @@ Pick one when you first start Traywise, and change it any time in Settings.
 - **Dot** (default): monochrome tiles, dot-matrix numbers and one accent colour, following Windows' light or dark mode.
 - **Tint**: tiles tinted in one of six colours, on a deep shade of the same colour.
 - **Windows**: flat, like Windows 11's own flyouts.
-- **Glass**: liquid glass over your desktop. Every tile is a lens that shows what is behind it and bends it at the edges, and lifts when you press it. Windows draws it, so Traywise never sees your screen. The tab bar moves like liquid. Choose a Vivid or Soft style, and Frosted or Clear glass.
+- **Glass**: liquid glass over your desktop. Every tile is a lens that shows what is behind it and bends it at the edges, and lifts when you press it. Windows draws it, so Traywise never sees your screen. The tab bar moves like liquid. Choose a Vivid or Soft style, and Frosted or Clear glass. Over a plain window, the tiles show your wallpaper instead, drawn by Windows too.
 
 The written spec is in [docs/design-system.md](docs/design-system.md).
 
@@ -84,7 +84,7 @@ The written spec is in [docs/design-system.md](docs/design-system.md).
 
 Traywise works locally. It has no accounts, no telemetry and no analytics.
 
-- It doesn't look at your screen or wallpaper, with one small exception: with the **Glass** look, as the panel opens it measures how bright the area behind it is (shrunk to 8 × 8 pixels and averaged into one number). The sample is deleted at once; nothing is saved or sent.
+- It doesn't look at your screen or wallpaper, with one small exception: with the **Glass** look, as the panel opens it measures how bright and how plain the area behind it is (shrunk to 8 × 8 pixels and turned into two numbers). The sample is deleted at once; nothing is saved or sent.
 - The **Wi-Fi** module shows network names, which Windows 11 counts as location use. You'll see Windows' location icon while it reads them, and it only can if location is on for desktop apps.
 - The only network request is the update check (a request to GitHub for the latest version, and a download if you choose to install). You can turn it off in Settings.
 

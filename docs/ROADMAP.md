@@ -16,7 +16,7 @@ Details: `CHANGELOG.md`. Releases: https://github.com/SA-Kathir/traywise/release
 
 ## In progress
 
-- **0.4.1** (`feature/qol-0.4.1`, a draft pull request): the Glass look as liquid glass (frosted or clear), and many fixes. Still open: what Glass shows over a plain background (issue 46).
+- **0.4.1** (`feature/qol-0.4.1`, a draft pull request): the Glass look as liquid glass (frosted or clear), and many fixes. Being tried: the wallpaper in the glass over a plain background, and the logo in the title bar (issue 46).
 
 Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged by pull request; when several run at once, each gets its own git worktree (a sibling folder like `../tw-<name>`), removed once its branch is merged.
 
