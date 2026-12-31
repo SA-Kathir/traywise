@@ -37,9 +37,9 @@ pub struct Settings {
     pub plain_background: bool,
     /// Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M".
     pub mic_shortcut: String,
-    /// Audio devices: when the output you were using is unplugged or disconnects and Windows falls back to
-    /// another (headphones out, speakers on), lower that one's volume to a quiet level if it's louder.
-    pub lower_volume_on_unplug: bool,
+    /// Audio devices: what to do when the output you were using is unplugged or disconnects and Windows falls
+    /// back to another (headphones out, speakers on).
+    pub on_disconnect: OnDisconnect,
     /// Keep awake: let the PC sleep while it's on battery with little left.
     pub keep_awake_low_battery: bool,
     /// Global shortcut that opens or closes the panel, like "Ctrl+Alt+T".
@@ -82,6 +82,17 @@ pub struct Settings {
     pub focus_dnd_focus: bool,
     /// Focus: keep Do not disturb on during rests too.
     pub focus_dnd_rest: bool,
+}
+
+/// What Audio devices does when your headphones disconnect and the sound moves to the speakers.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum OnDisconnect {
+    Nothing,
+    /// Lowers the speakers to a quiet level if they're louder.
+    Quiet,
+    /// Pauses whatever is playing.
+    Pause,
 }
 
 /// Where the Glass look shows your wallpaper.
@@ -164,7 +175,7 @@ impl Default for Settings {
             title_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Alt+M".into(),
-            lower_volume_on_unplug: false,
+            on_disconnect: OnDisconnect::Nothing,
             keep_awake_low_battery: false,
             panel_shortcut: "Ctrl+Alt+T".into(),
             check_updates: true,
@@ -273,6 +284,10 @@ fn read(path: &Path) -> Settings {
         // 0.2 had one board: it becomes page 1.
         if let Some(board) = file.remove("board").filter(|b| b.is_array()) {
             file.entry("pages").or_insert(serde_json::Value::Array(vec![board]));
+        }
+        // Up to 0.4.0, quiet on disconnect was a switch.
+        if file.remove("lowerVolumeOnUnplug") == Some(true.into()) {
+            file.entry("onDisconnect").or_insert("quiet".into());
         }
         // A tile's own readings must be exactly two; anything else is dropped (it then uses the default).
         if let Some(pages) = file.get_mut("pages").and_then(|p| p.as_array_mut()) {
@@ -433,7 +448,7 @@ mod tests {
             title_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Shift+F9".into(),
-            lower_volume_on_unplug: true,
+            on_disconnect: OnDisconnect::Pause,
             keep_awake_low_battery: true,
             panel_shortcut: "Ctrl+Shift+F10".into(),
             check_updates: false,
@@ -464,6 +479,9 @@ mod tests {
 
         std::fs::write(&path, r#"{ "preset": "forest", "motion": "onOpen" }"#).unwrap();
         assert_eq!(read(&path), Settings { preset: Preset::Forest, ..Settings::default() }, "old field ignored");
+
+        std::fs::write(&path, r#"{ "lowerVolumeOnUnplug": true }"#).unwrap();
+        assert_eq!(read(&path), Settings { on_disconnect: OnDisconnect::Quiet, ..Settings::default() }, "0.4.0's switch");
 
         // A 0.1.0 settings file: every newer setting takes its default, nothing is lost.
         std::fs::write(

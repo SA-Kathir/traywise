@@ -439,6 +439,13 @@ export type NowPlayingState = {
 	current: string | null,
 };
 
+/**  What Audio devices does when your headphones disconnect and the sound moves to the speakers. */
+export type OnDisconnect = "nothing" | 
+/**  Lowers the speakers to a quiet level if they're louder. */
+"quiet" | 
+/**  Pauses whatever is playing. */
+"pause";
+
 /**  Sent to the UI each time the panel opens. */
 export type PanelShown = {
 	/**
@@ -550,10 +557,10 @@ export type Settings = {
 	/**  Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M". */
 	micShortcut: string,
 	/**
-	 *  Audio devices: when the output you were using is unplugged or disconnects and Windows falls back to
-	 *  another (headphones out, speakers on), lower that one's volume to a quiet level if it's louder.
+	 *  Audio devices: what to do when the output you were using is unplugged or disconnects and Windows falls
+	 *  back to another (headphones out, speakers on).
 	 */
-	lowerVolumeOnUnplug: boolean,
+	onDisconnect: OnDisconnect,
 	/**  Keep awake: let the PC sleep while it's on battery with little left. */
 	keepAwakeLowBattery: boolean,
 	/**  Global shortcut that opens or closes the panel, like "Ctrl+Alt+T". */
