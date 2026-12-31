@@ -12,8 +12,8 @@ const CLOSE = String.fromCodePoint(0xe711);
 const BACK = String.fromCodePoint(0xe72b);
 const CHEVRON = String.fromCodePoint(0xe76c);
 
-/** The tray both flows live in: a title, a back button when there is somewhere to go back to, a close button. */
-function Tray({ title, onBack, onClose, label, children }: { title: string; onBack?: () => void; onClose: () => void; label: string; children: ReactNode }) {
+/** The tray both flows (and the power menu) live in: a title, a back button when there is somewhere to go back to, a close button. */
+export function Tray({ title, onBack, onClose, label, children }: { title: string; onBack?: () => void; onClose: () => void; label: string; children: ReactNode }) {
   const tray = useModal(title);
   return (
     <>

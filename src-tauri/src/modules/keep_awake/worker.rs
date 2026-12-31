@@ -108,7 +108,7 @@ pub(crate) fn clock_in(left: Duration) -> String {
 }
 
 /// Modern Standby ("S0 low power idle", what `powercfg /a` lists), common on recent laptops.
-fn modern_standby() -> bool {
+pub(crate) fn modern_standby() -> bool {
     let mut caps = SYSTEM_POWER_CAPABILITIES::default();
     let read = unsafe { GetPwrCapabilities(&mut caps) };
     read && caps.AoAc

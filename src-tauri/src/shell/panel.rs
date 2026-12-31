@@ -28,7 +28,7 @@ use super::webview;
 use crate::module::Modules;
 use crate::settings::{EdgeSide, GlassWallpaper, Look, Settings, SettingsState};
 
-const LABEL: &str = "panel";
+pub(super) const LABEL: &str = "panel";
 /// A tray click right after the panel lost focus is the same click that closed it, so ignore it.
 const REOPEN_GUARD: Duration = Duration::from_millis(250);
 /// How long after a frame change the focus loss Windows reports is ignored.

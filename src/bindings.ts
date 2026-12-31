@@ -34,6 +34,9 @@ export const commands = {
 	panelShortcutWorks: () => __TAURI_INVOKE<boolean>("panel_shortcut_works"),
 	/**  The UI asks for this on the very first start, once setup is drawn. */
 	openPanel: () => __TAURI_INVOKE<void>("open_panel"),
+	powerAction: (action: PowerAction) => typedError<null, string>(__TAURI_INVOKE("power_action", { action })),
+	/**  Whether this PC sleeps by itself when its screen turns off (Modern Standby): Sleep and Screen off are one there. */
+	powerScreenOffSleeps: () => __TAURI_INVOKE<boolean>("power_screen_off_sleeps"),
 	getSettings: () => __TAURI_INVOKE<Settings>("get_settings"),
 	/**  Saves the settings, then starts or stops modules to match. */
 	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),
@@ -474,6 +477,8 @@ export type Point = {
 	download: number,
 	upload: number,
 };
+
+export type PowerAction = "lock" | "sleep" | "screenOff" | "signOut" | "restart" | "shutDown";
 
 /**  Sent whenever Windows reports a change while the module is on. */
 export type PowerChanged = PowerState;

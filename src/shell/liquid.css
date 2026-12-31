@@ -542,6 +542,22 @@ button.tile-title:hover {
 .tray .link-row {
   margin-top: 0;
 }
+/* The power menu: two columns of buttons, the odd one out across both. */
+.power-menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.power-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+}
+.power-menu button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
 .tray-tile {
   display: flex;
   align-items: center;

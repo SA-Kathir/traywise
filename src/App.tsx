@@ -21,6 +21,7 @@ import "./shell/liquid.css";
 import "./shell/dot.css";
 import "./shell/glass.css";
 import "./shell/glass-widgets.css";
+import { PowerMenu } from "./shell/PowerMenu";
 import { trackGlassShapes } from "./shell/glassShapes";
 import { trackPresses } from "./shell/press";
 import "./shell/island.css";
@@ -57,6 +58,7 @@ function App() {
   // Edit mode on Home, its list of tiles to add, and its overview of pages.
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [powerMenu, setPowerMenu] = useState(false);
   /** The id of the tile whose gallery (the resize button) is open. */
   const [changing, setChanging] = useState<string | null>(null);
   const [overview, setOverview] = useState(false);
@@ -122,6 +124,7 @@ function App() {
       }
       setView("home"); // every open starts on the main view, like Windows' own flyouts
       setPage(0);
+      setPowerMenu(false);
       setEditing(false);
       setAdding(false);
       setChanging(null);
@@ -145,20 +148,21 @@ function App() {
     };
   }, []);
 
-  // Esc steps out: from the tray of tiles to add or the pages, then out of edit mode, then from a page
+  // Esc steps out: from the power menu, from the tray of tiles to add or the pages, then out of edit mode, then from a page
   // back to Home, and from Home it closes the panel. (A control that used Esc itself, like cancelling a
   // shortcut or closing a list, has already handled it.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (editing && changing) setChanging(null);
+      if (powerMenu) setPowerMenu(false);
+      else if (editing && changing) setChanging(null);
       else if (editing) (adding ? setAdding : overview ? setOverview : setEditing)(false);
       else if (view !== "home") setView("home");
       else commands.closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, adding, changing, overview, view]);
+  }, [editing, adding, changing, overview, view, powerMenu]);
 
   // The look's classes: on the panel, so cards and controls can use its colours (--accent), and on
   // html, so the page behind the panel (the scrollbar's strip) gets the same background.
@@ -322,7 +326,7 @@ function App() {
             <button className="icon-button" aria-label="Settings" title="Settings" onClick={() => setView("settings")}>
               {GEAR}
             </button>
-            <button className="icon-button" aria-label="Quit" title="Quit Traywise" onClick={() => commands.quit()}>
+            <button className="icon-button" aria-label="Power" title="Power" aria-haspopup="dialog" onClick={() => setPowerMenu(true)}>
               {POWER}
             </button>
           </>
@@ -433,6 +437,7 @@ function App() {
       )}
       </div>
       {view === "home" && enabled.length > 0 && pages.length > 1 && <PageDots count={pages.length} page={current} onPage={setPage} />}
+      {powerMenu && <PowerMenu onClose={() => setPowerMenu(false)} />}
       {editHome && adding && (
         <AddTiles
           enabled={enabled}
