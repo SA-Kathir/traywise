@@ -10,6 +10,11 @@ const power: ModuleUi = {
   tiles: {
     mode: { name: "Power mode", sizes: ["1x1", "2x1"] },
     battery: { name: "Battery", sizes: ["1x1", "2x1"] },
+    power: {
+      name: "Power",
+      sizes: ["2x2"],
+      notes: { "2x2": "the battery, and the three power modes in words" },
+    },
   },
   Tiles: lazy(() => import("./Panel").then((m) => ({ default: m.Tiles }))),
   Panel: lazy(() => import("./Panel")),

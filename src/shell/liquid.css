@@ -287,6 +287,22 @@ button.tile-title:hover {
 .tile-card .segmented.vertical {
   overflow: hidden;
 }
+/* Power 2×2: three rows of words, closer together so they fit under the battery. */
+.tile-card .segmented.vertical.modes {
+  padding: 2px;
+  gap: 0;
+}
+.tile-card .segmented.vertical.modes button {
+  min-height: 0;
+  padding: 2px 8px;
+  line-height: 1.25;
+}
+/* Power 2×2 without a battery: the current mode's name, large. */
+.power-mode {
+  font-size: 18px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
 .tile-card .segmented.vertical button {
   padding: 4px 8px;
   font-size: 12px;
