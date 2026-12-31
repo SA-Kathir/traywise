@@ -758,6 +758,10 @@
 .look-dot .graph-dots :is(.now, .up) {
   fill: var(--tw-accent-base);
 }
+.look-dot .net.size-2x2 .stat-chip-value .num {
+  font-size: 20px;
+}
+
 /* ---- Header ------------------------------------------------------------------------------- */
 
 /* The wordmark: TRAYWISE in dot type. */
