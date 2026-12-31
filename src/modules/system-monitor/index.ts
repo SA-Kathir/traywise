@@ -18,7 +18,7 @@ const systemMonitor: ModuleUi = {
     disk: {
       name: "Disk",
       sizes: ["1x1", "2x1"],
-      notes: { "1x1": "a ring: how full", "2x1": "a bar and the free space" },
+      notes: { "1x1": "how full it is", "2x1": "how full it is, and the free space" },
     },
     gpu: { name: "GPU", sizes: ["1x1", "2x1", "2x2"] },
     monitor: { name: "Two readings", sizes: ["4x1", "4x2"] },

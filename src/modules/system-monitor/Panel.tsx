@@ -7,7 +7,6 @@ import {
   type SystemSample,
 } from "../../bindings";
 import { useSettings } from "../../shell/SettingsContext";
-import { Ring, RING } from "../../shell/Ring";
 import { Num } from "../../shell/Tile";
 import { battery } from "./battery";
 import { pairOrDefault } from "./readings";
@@ -65,69 +64,57 @@ export function Tiles({ kind, size, open, readings }: TileProps) {
 
 type TileSample = { s: SystemSample | null; size: Size; open: () => void };
 
-/** Network: download and upload side by side (arrow, number, unit); at 2×2 their last minute under them. */
+/** Network: download and upload side by side; at 2×2 their last minute under them. */
 function NetworkTile({ s, size, open }: TileSample) {
-  const down = s?.download ?? null;
-  const up = s?.upload ?? null;
-  const say = (v: number | null) => (v === null ? "–" : rate(v));
-  const cell = (arrow: string, word: string, v: number | null) => (
-    <span className="net-cell" role="group" aria-label={`${word} ${say(v)}`}>
-      <span className="stat-chip-label" aria-hidden>
-        {arrow}
+  const say = (v: number | null | undefined) => (v == null ? "–" : rate(v));
+  const cell = (arrow: string, v: number | null | undefined) => {
+    const [number, unit = ""] = say(v).split(" ");
+    return (
+      <span className="net-cell">
+        <span className="stat-chip-value">
+          <Num text={number} />
+        </span>
+        <span className="tile-detail">
+          {arrow} {unit}
+        </span>
       </span>
-      <span className="stat-chip-value" aria-hidden>
-        <Num text={say(v)} />
-      </span>
-    </span>
-  );
-  const name = `Network: download ${say(down)}, upload ${say(up)}`;
+    );
+  };
+  const name = `Network: download ${say(s?.download)}, upload ${say(s?.upload)}`;
   return (
     <button className={`tile stats net size-${size}`} onClick={open} aria-label={name} title={name}>
+      <span className="stat-chip-label">Network</span>
       <span className="net-pair">
-        {cell("↓", "Download", down)}
-        {cell("↑", "Upload", up)}
+        {cell("↓", s?.download)}
+        {cell("↑", s?.upload)}
       </span>
       {size === "2x2" && s && (
         <span className="net-graph">
-          <Graph
-            values={s.history.map((p) => p.download)}
-            also={s.history.map((p) => p.upload)}
-            floor={NET_FLOOR}
-            cols={19}
-            rows={5}
-          />
+          <Graph values={s.history.map((p) => p.download)} also={s.history.map((p) => p.upload)} floor={NET_FLOOR} cols={19} rows={5} />
         </span>
       )}
     </button>
   );
 }
 
-/** Disk (the Windows drive): at 1×1 a ring with the percentage used, at 2×1 a bar and the free space. */
+/** Disk (the Windows drive): how full it is, with a bar; at 2×1 the free space too. */
 function DiskTile({ s, size, open }: TileSample) {
   const ready = s !== null && s.diskTotal > 0;
-  const used = ready ? Math.round((1 - s.diskFree / s.diskTotal) * 100) : null;
-  const free = ready ? `${gb(s.diskFree)} GB free of ${gb(s.diskTotal)} GB` : "No reading";
-  const name = ready ? `Disk: ${used}% used, ${free}` : "Disk";
+  const used = ready ? Math.round((1 - s.diskFree / s.diskTotal) * 100) : 0;
+  const free = ready ? `${gb(s.diskFree)} GB free` : "";
+  const name = ready ? `Disk: ${used}% used, ${free} of ${gb(s.diskTotal)} GB` : "Disk";
   return (
     <button className={`tile stats disk size-${size}`} onClick={open} aria-label={name} title={name}>
-      {size === "1x1" ? (
-        <span className="disk-ring">
-          <Ring lit={Math.round(((used ?? 0) / 100) * RING)} />
-          <span className="stat-chip-value" aria-hidden>
-            <Num text={used === null ? "–" : `${used}%`} />
-          </span>
-        </span>
-      ) : (
-        <span className="disk-text">
-          <span className="stat-chip-label">Disk</span>
-          <span className="disk-free" aria-hidden>
-            {free}
-          </span>
-          <span className="meter" aria-hidden>
-            <i style={{ width: `${used ?? 0}%` }} />
-          </span>
-        </span>
-      )}
+      <span className="reading-head">
+        <span className="stat-chip-label">Disk</span>
+        {size !== "1x1" && <span className="tile-detail">{free}</span>}
+      </span>
+      <span className="stat-chip-value">
+        <Num text={ready ? `${used}%` : "–"} />
+      </span>
+      <span className="meter" aria-hidden>
+        <i style={{ width: `${used}%` }} />
+      </span>
     </button>
   );
 }

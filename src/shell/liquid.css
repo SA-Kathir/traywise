@@ -792,64 +792,31 @@ label.row + .hint,
   font-variant-numeric: tabular-nums;
 }
 
-/* Network: ↓ and ↑ side by side, at 2×2 their last minute under them. */
-.net {
+/* Network: download and upload side by side, each number over its arrow and unit; at 2×2 their last minute
+   under them. Disk: how full, over a bar. */
+.stats:is(.net, .disk) {
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px;
 }
 .net-pair {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 .net-cell {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
 }
-.net .stat-chip-value {
-  font-size: 22px;
+.net-cell .tile-detail {
+  font-size: 11px;
+  line-height: 13px;
 }
-.net-graph {
-  display: block;
+.net.size-2x2 .stat-chip-value .num {
+  font-size: 28px;
 }
 .graph .also {
   stroke: rgb(var(--ink) / 0.5);
-}
-
-/* Disk: a ring with the percentage inside at 1×1, a bar with the free space at 2×1. */
-.disk {
-  align-items: center;
-  justify-content: center;
-}
-.disk-ring {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.disk-ring .awake-ring {
-  width: 52px;
-  height: 52px;
-}
-.disk-ring .stat-chip-value {
-  position: absolute;
-  font-size: 13px;
-  display: block;
-  text-align: center;
-}
-.disk-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.disk-free {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
 .stat + .stat {
