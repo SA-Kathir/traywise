@@ -45,6 +45,7 @@ To uninstall, use **Settings → Apps → Installed apps → Traywise**.
 
 - **Open or close the panel:** left-click the tray icon, or press **Ctrl+Alt+T**. **Esc** goes back a page, then closes the panel. It opens in the corner of the screen the mouse is on.
 - **Tray menu:** right-click the icon for Settings, Mute microphones, Keep awake, Focus and Quit. Middle-click it to mute or unmute the microphones.
+- **Power menu:** the power button at the top locks, sleeps, restarts or shuts down the PC, signs you out, or quits Traywise.
 - **Open from the screen edge:** in **Settings → Opening**, rest the mouse on the middle of the left or right edge of a screen and the panel slides in.
 - **Home board:** tap the pencil (or hold a tile) to move, resize, remove or add tiles, from 1×1 up to 4×2. Picking a tile in Add tiles shows it live, with ‹ › to swipe through its sizes and variants.
 - **Pages:** swipe between up to five board pages (touchpad, touchscreen, Shift + mouse wheel, Ctrl+← / Ctrl+→, or the dots).
@@ -58,12 +59,13 @@ Switch each on or off in **Settings → Modules**.
 |---|---|
 | **Volume mixer** | Volume and mute for each app playing sound, plus the master volume, as a ring, a dial or sliders. Send an app to another output device. |
 | **Now playing** | What any app is playing, with cover art, play/pause, skip, a seek bar, shuffle and repeat. |
-| **Audio devices** | Choose the default speakers and microphone in one click; mute every microphone at once (Ctrl+Alt+M by default). Optionally lowers the speakers when your headphones disconnect. |
+| **Audio devices** | Choose the default speakers and microphone in one click; mute every microphone at once (Ctrl+Alt+M by default). When your headphones disconnect, it can pause what's playing or lower the speakers. |
 | **Keep awake** | Stop the PC sleeping: until you turn it off, for a set time, while plugged in, or while an external screen is connected (Docked). |
 | **System monitor** | CPU, memory, GPU, network speed and totals, local IP, battery and free disk space, with a 60-second graph. It only measures while the panel is open. |
 | **Wi-Fi** | Switch it on or off, see the current network with its signal, band and security, and join another. |
-| **Bluetooth** | Switch it on or off, see paired devices, and connect or disconnect headphones and speakers in one tap. |
+| **Bluetooth** | Switch it on or off, see paired devices and the battery of connected ones, and connect or disconnect headphones and speakers in one tap. |
 | **Quick toggles** | Light/dark mode, desktop icons, lock the screen, Airplane mode and Mobile hotspot. |
+| **Windows shortcuts** | Tiles that open pages of Windows Settings: Night light, Windows Update, Startup apps, Storage, VPN and more. |
 | **Displays** | Brightness for each screen, refresh rate, and Project (PC screen only, Duplicate, Extend, Second screen only). |
 | **Power** | Windows' power mode, the battery with time left, and whether Energy saver is on. |
 | **Clock** | Time and date as a digital or analogue tile, with an optional second time zone. |
