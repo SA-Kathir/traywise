@@ -10,7 +10,7 @@ const quickToggles: ModuleUi = {
   tiles: {
     dark: { name: "Dark mode", sizes: ["1x1", "2x1"] },
     icons: { name: "Desktop icons", sizes: ["1x1", "2x1"] },
-    lock: { name: "Lock", sizes: ["1x1", "2x1"] },
+    lock: { name: "Lock", sizes: ["1x1"] },
     airplane: { name: "Airplane mode", sizes: ["1x1", "2x1"] },
     hotspot: { name: "Mobile hotspot", sizes: ["1x1", "2x1"] },
   },
