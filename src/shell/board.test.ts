@@ -2,7 +2,7 @@
 // spaces: each cell is its tile's id, "." is empty.
 import type { Reading } from "../bindings.ts";
 import { cycle, pairOrDefault } from "../modules/system-monitor/readings.ts";
-import { add, compact, move, moveToPage, pack, remove, resize, shift, type Placed } from "./board.ts";
+import { add, compact, move, moveToPage, nearestSize, pack, remove, resize, shift, type Placed } from "./board.ts";
 
 function draw(tiles: Placed[]): string {
   const rows: string[][] = [];
@@ -80,6 +80,15 @@ const [one, two] = moveToPage([board, [tile("e", 2, 1)]], "d", 0, 1, true);
 check("to page, from", one, "ac.. bbbb bbbb");
 check("to page, to", two, "eedd ..dd");
 check("to page, free", moveToPage([board, topRight], "e", 0, 1, false)[0], "ac.. bbbb bbbb dd.. dd..");
+
+// A saved size the module no longer offers becomes the nearest kept one; the page then repacks.
+const sized = (sizes: string[], w: number, h: number) => { const n = nearestSize(sizes, { w, h }); return `${n.w}x${n.h}`; };
+const migrated = (id: string, sizes: string[], w: number, h: number) => ({ ...tile(id, w, h), ...nearestSize(sizes, { w, h }) });
+check("removed Lock 2x1 → 1x1", pack([tile("a", 1, 1), migrated("l", ["1x1"], 2, 1), tile("c", 1, 1)]), "alc.");
+check("removed Project 1x1 → 2x1", pack([tile("a", 1, 1), migrated("p", ["2x1", "2x2", "4x1", "4x2"], 1, 1), tile("c", 1, 1)]), "appc");
+const kept = ["2x1", "2x2", "4x2"];
+if (sized(kept, 1, 1) !== "2x1" || sized(kept, 2, 1) !== "2x1" || sized(kept, 4, 1) !== "2x2" || sized(["1x1", "2x1"], 4, 2) !== "1x1")
+  throw new Error("nearestSize");
 
 const same = (name: string, got: string, expected: string) => {
   if (got !== expected) throw new Error(`${name}: expected "${expected}", got "${got}"`);

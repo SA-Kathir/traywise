@@ -137,3 +137,14 @@ export function moveToPage(pages: Placed[][], id: string, from: number, to: numb
     i === from ? remove(p, id, auto) : i === to ? add(p, id, t.w, t.h, auto) : p,
   );
 }
+
+const cellsOf = (size: string) => size.split("x").map(Number) as [w: number, h: number];
+
+/** The width and height to use for a tile saved at a size its module no longer offers: the smallest
+ *  listed size that is at least as large, else the smallest (Lock 2×1 → 1×1, Project 1×1 → 2×1). */
+export function nearestSize(sizes: readonly string[], t: { w: number; h: number }) {
+  const area = (s: string) => cellsOf(s)[0] * cellsOf(s)[1];
+  const bySize = [...sizes].sort((a, b) => area(a) - area(b));
+  const [w, h] = cellsOf(bySize.find((s) => area(s) >= t.w * t.h) ?? bySize[0]);
+  return { w, h };
+}
