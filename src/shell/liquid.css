@@ -287,6 +287,18 @@ button.tile-title:hover {
 .tile-card .segmented.vertical {
   overflow: hidden;
 }
+/* Bluetooth 2×2: a long name is cut before the charge at the end of its row. */
+.devices button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.device-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Power 2×2: three rows of words, closer together so they fit under the battery. */
 .tile-card .segmented.vertical.modes {
   padding: 2px;
@@ -806,6 +818,18 @@ label.row + .hint,
   flex: none;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Windows shortcuts: a small arrow at the top right, since they open Windows Settings. */
+.leaves .tile-detail {
+  white-space: normal;
+}
+.tile-leaves {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 10px;
+  opacity: 0.55;
 }
 
 /* Network: download and upload side by side, each number over its arrow and unit; at 2×2 their last minute

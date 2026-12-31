@@ -9,6 +9,7 @@ import keepAwake from "./keep-awake";
 import nowPlaying from "./now-playing";
 import power from "./power";
 import quickToggles from "./quick-toggles";
+import shortcuts from "./shortcuts";
 import systemMonitor from "./system-monitor";
 import volumeMixer from "./volume-mixer";
 import wifi from "./wifi";
@@ -73,6 +74,7 @@ export const modules: Record<ModuleId, ModuleUi> = {
   focus,
   clock,
   "quick-toggles": quickToggles,
+  shortcuts,
 };
 
 /** A tile on the board is "<module id>/<kind>", like "quick-toggles/dark": this is its module. */

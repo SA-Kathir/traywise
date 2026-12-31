@@ -430,7 +430,7 @@ export type Mode = "off" |
 "whileExternalDisplay";
 
 /**  Every built-in module. The UI has a matching entry for each one in `src/modules/index.ts`. */
-export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus";
+export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus" | "shortcuts";
 
 /**  Sent to the UI whenever the state changes while the panel is open, and when it opens. */
 export type NowPlayingChanged = NowPlayingState;
@@ -621,7 +621,7 @@ export type SettingsPage =
 /**  Bluetooth & devices, to pair a new device. */
 "bluetooth" | 
 /**  Power & battery › Energy saver, which apps can read but not switch. */
-"energySaver";
+"energySaver" | "nightLight" | "update" | "apps" | "startupApps" | "defaultApps" | "storage" | "display" | "mouse" | "printers" | "vpn" | "personalise" | "about";
 
 /**  A piece of glass in the page's pixels: a tile, a card or a bar. */
 export type ShapeRect = {
