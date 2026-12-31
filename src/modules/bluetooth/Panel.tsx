@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { commands, events } from "../../bindings";
-import { Tile } from "../../shell/Tile";
+import { commands, events, type BluetoothDeviceInfo } from "../../bindings";
+import { Tile, TileCard } from "../../shell/Tile";
 import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
@@ -15,6 +15,23 @@ const BLUETOOTH_OFF = (
 );
 const HEADPHONES = String.fromCodePoint(0xe7f6);
 const CHEVRON = String.fromCodePoint(0xe76c);
+const CHECK = String.fromCodePoint(0xe73e);
+
+/** What a 2×2 can hold without cutting a name off: about five lines, a name taking one per ten letters and "+N more" one. */
+const LINES = 5;
+const PER_LINE = 10; // about, in the widest look (Dot's OCR-A)
+function fit(devices: BluetoothDeviceInfo[]) {
+  const cost = (d: BluetoothDeviceInfo) => Math.ceil(d.name.length / PER_LINE);
+  const all = devices.reduce((n, d) => n + cost(d), 0);
+  let budget = all <= LINES && devices.length <= 4 ? LINES : LINES - 1;
+  const shown: BluetoothDeviceInfo[] = [];
+  for (const d of devices) {
+    if (shown.length === 4 || cost(d) > budget) break;
+    budget -= cost(d);
+    shown.push(d);
+  }
+  return shown;
+}
 
 const useBluetooth = () => useLive(commands.bluetoothState, events.bluetoothChanged);
 
@@ -22,6 +39,7 @@ const useBluetooth = () => useLive(commands.bluetoothState, events.bluetoothChan
 export function Tiles({ size, open }: TileProps) {
   const s = useBluetooth();
   if (!s) return null;
+  if (size === "2x2") return <DeviceCard s={s} open={open} />;
   const connected = s.devices.filter((d) => d.connected);
   // 1×1: on or off ("Bluetooth" doesn't fit in the Dot look's OCR-A).
   const detail =
@@ -46,6 +64,64 @@ export function Tiles({ size, open }: TileProps) {
       onToggle={s.on === null ? undefined : () => report("Bluetooth", commands.bluetoothSetOn(!s.on))}
       onOpen={open}
     />
+  );
+}
+
+/** 2×2: the Bluetooth switch in the title, and the paired audio devices, one tap to connect or disconnect. */
+function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth>>; open: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const audio = s.devices.filter((d) => d.audio);
+  const shown = fit(audio);
+  const more = audio.length - shown.length;
+  async function toggle(d: BluetoothDeviceInfo) {
+    setBusy(d.id);
+    setFailed(null);
+    const r = await commands.bluetoothConnect(d.id, !d.connected);
+    setBusy(null);
+    if (r.status === "error") setFailed(d.id);
+  }
+  return (
+    <TileCard
+      size="2x2"
+      label="Bluetooth"
+      detail={
+        s.on !== null && (
+          <input type="checkbox" role="switch" aria-label="Bluetooth" title="Bluetooth" checked={s.on} onChange={(e) => commands.bluetoothSetOn(e.target.checked)} />
+        )
+      }
+    >
+      {s.on === null ? (
+        <p className="hint">This PC has no Bluetooth.</p>
+      ) : !s.on ? (
+        <p className="hint">Bluetooth is off.</p>
+      ) : audio.length === 0 ? (
+        <p className="hint">No paired headphones or speakers.</p>
+      ) : (
+        <div className="segmented vertical" role="group" aria-label="Paired audio devices">
+          {shown.map((d) => (
+            <button
+              key={d.id}
+              aria-pressed={d.connected}
+              className={d.connected ? "on" : ""}
+              disabled={busy !== null}
+              title={`${d.name}: ${d.connected ? "connected, click to disconnect" : "not connected, click to connect"}`}
+              onClick={() => toggle(d)}
+            >
+              <span className="icon" aria-hidden>
+                {d.connected ? CHECK : HEADPHONES}
+              </span>
+              {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : failed === d.id ? "Couldn't connect" : d.name}
+            </button>
+          ))}
+          {more > 0 && (
+            <button onClick={open} title="Show all devices">
+              +{more} more
+            </button>
+          )}
+        </div>
+      )}
+    </TileCard>
   );
 }
 
