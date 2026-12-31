@@ -17,22 +17,6 @@ const HEADPHONES = String.fromCodePoint(0xe7f6);
 const CHEVRON = String.fromCodePoint(0xe76c);
 const CHECK = String.fromCodePoint(0xe73e);
 
-/** What a 2×2 can hold without cutting a name off: about five lines, a name taking one per ten letters and "+N more" one. */
-const LINES = 5;
-const PER_LINE = 10; // about, in the widest look (Dot's OCR-A)
-function fit(devices: BluetoothDeviceInfo[]) {
-  const cost = (d: BluetoothDeviceInfo) => Math.ceil(d.name.length / PER_LINE);
-  const all = devices.reduce((n, d) => n + cost(d), 0);
-  let budget = all <= LINES && devices.length <= 4 ? LINES : LINES - 1;
-  const shown: BluetoothDeviceInfo[] = [];
-  for (const d of devices) {
-    if (shown.length === 4 || cost(d) > budget) break;
-    budget -= cost(d);
-    shown.push(d);
-  }
-  return shown;
-}
-
 const useBluetooth = () => useLive(commands.bluetoothState, events.bluetoothChanged);
 
 /** Home tile: Bluetooth on or off, and what's connected. */
@@ -72,7 +56,8 @@ function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const audio = s.devices.filter((d) => d.audio);
-  const shown = fit(audio);
+  // Four rows fit; the last is "+N more" when there are more.
+  const shown = audio.length > 4 ? audio.slice(0, 3) : audio;
   const more = audio.length - shown.length;
   async function toggle(d: BluetoothDeviceInfo) {
     setBusy(d.id);
@@ -87,7 +72,7 @@ function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth
       label="Bluetooth"
       detail={
         s.on !== null && (
-          <input type="checkbox" role="switch" aria-label="Bluetooth" title="Bluetooth" checked={s.on} onChange={(e) => commands.bluetoothSetOn(e.target.checked)} />
+          <input type="checkbox" role="switch" aria-label="Bluetooth" title="Bluetooth" checked={s.on} onChange={(e) => report("Bluetooth", commands.bluetoothSetOn(e.target.checked))} />
         )
       }
     >
