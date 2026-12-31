@@ -59,6 +59,83 @@ export default function Tiles({ kind, size, open }: TileProps) {
   const time = clock(left);
   const glass = settings.focusStyle === "hourglass";
   const round = state.round ?? 0;
+  const gfx = glass ? <Hourglass key={turns} turned={turns > 0} elapsed={total - left} total={total || 1} off={!timed} /> : <Arc lit={lit} />;
+  const gear = (
+    <button className="glyph pomo-gear" aria-label="Set up" title="Set up lengths and options" onClick={open}>
+      {GEAR}
+    </button>
+  );
+  if (size === "4x2") {
+    // Left: the arc or hourglass, with the countdown under it while a cycle runs. Right: the saved
+    // lengths to start (idle) or the phase and its controls (running), and the four rounds.
+    const presets = settings.focusPresets.slice(0, 2);
+    const rounds = (
+      <span className="pomo-rounds" role="img" aria-label={timed ? `Round ${round} of 4` : "Four rounds"}>
+        {[1, 2, 3, 4].map((r) => (
+          <i key={r} className={timed ? (r < round ? "done" : r === round ? "cur" : undefined) : undefined} />
+        ))}
+      </span>
+    );
+    return (
+      <div className={`tile pomo size-4x2 ${glass ? "glass" : "arc"}${timed ? " on" : ""}${rest ? " rest" : ""}`}>
+        <span className="tile-title">
+          <span className="tile-icon" aria-hidden>
+            {TARGET}
+          </span>
+          <span className="tile-label">Focus</span>
+          {!timed && gear}
+        </span>
+        <span className="pomo-body">
+          <button className="pomo-main" onClick={toggle} title={timed ? (running ? "Pause" : "Resume") : `Start ${preset.focus} focus, ${preset.rest} rest`}>
+            <span className="pomo-gfx">
+              {gfx}
+              {!timed && (
+                <span className="pomo-play glyph" aria-hidden>
+                  {PLAY}
+                </span>
+              )}
+            </span>
+            {timed && (
+              <span className="pomo-read">
+                <Num text={time} />
+              </span>
+            )}
+          </button>
+          <span className="pomo-side">
+            {timed ? (
+              <>
+                <span className="tile-detail">{running ? word : `${word} · paused`}</span>
+                {rounds}
+                <span className="pomo-keys">
+                  <button className="glyph" aria-label={running ? "Pause" : "Resume"} title={running ? "Pause" : "Resume"} onClick={toggle}>
+                    {running ? PAUSE : PLAY}
+                  </button>
+                  <button className="glyph" aria-label="Next phase" title="Skip to the next phase" onClick={() => control("skip")}>
+                    {NEXT}
+                  </button>
+                  <button className="glyph" aria-label="End" title="End" onClick={() => control("end")}>
+                    {STOP}
+                  </button>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="tile-detail">Start</span>
+                <span className="pomo-presets">
+                  {presets.map((p, i) => (
+                    <button key={`${p.focus}/${p.rest}/${i}`} title={`Start ${p.focus} focus, ${p.rest} rest`} aria-label={`Start ${p.focus} minutes focus, ${p.rest} minutes rest`} onClick={() => start(p)}>
+                      {p.focus}/{p.rest}
+                    </button>
+                  ))}
+                </span>
+                {rounds}
+              </>
+            )}
+          </span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={`tile pomo size-${size} ${glass ? "glass" : "arc"}${timed ? " on" : ""}${rest ? " rest" : ""}`}>
       <span className="tile-title">
@@ -66,11 +143,7 @@ export default function Tiles({ kind, size, open }: TileProps) {
           {TARGET}
         </span>
         <span className="tile-label">Focus</span>
-        {!timed && (
-          <button className="glyph pomo-gear" aria-label="Set up" title="Set up lengths and options" onClick={open}>
-            {GEAR}
-          </button>
-        )}
+        {!timed && gear}
         {timed && (
           <span className="pomo-rounds" title={`Round ${round} of 4`}>
             {[1, 2, 3, 4].map((r) => (
@@ -81,7 +154,7 @@ export default function Tiles({ kind, size, open }: TileProps) {
       </span>
       <button className="pomo-main" onClick={toggle} title={timed ? (running ? "Pause" : "Resume") : `Start ${preset.focus} focus, ${preset.rest} rest`}>
         <span className="pomo-gfx">
-          {glass ? <Hourglass key={turns} turned={turns > 0} elapsed={total - left} total={total || 1} off={!timed} /> : <Arc lit={lit} />}
+          {gfx}
           {!timed && (
             <span className="pomo-play glyph" aria-hidden>
               {PLAY}
@@ -91,9 +164,7 @@ export default function Tiles({ kind, size, open }: TileProps) {
         {timed ? (
           <span className="pomo-read">
             <Num text={time} />
-            {(size === "4x2" || !glass) && (
-              <span className="tile-detail">{size === "4x2" ? `${word} · round ${round} of 4` : running ? word : "Paused"}</span>
-            )}
+            {!glass && <span className="tile-detail">{running ? word : "Paused"}</span>}
           </span>
         ) : (
           <span className="pomo-read idle">

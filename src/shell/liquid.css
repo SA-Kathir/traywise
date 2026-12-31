@@ -2298,9 +2298,39 @@ button.clock-main:hover {
 button.pomo-main:hover {
   background: none;
 }
+/* 4×2: the graphic and the countdown under it on the left, the starts or the controls on the right. */
+.pomo-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
 .pomo.size-4x2 .pomo-main {
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+.pomo-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 10px;
+  text-align: center;
+}
+.pomo-side .pomo-rounds {
+  margin: 0;
+}
+.pomo-presets {
+  display: flex;
+  gap: 6px;
+}
+.pomo-presets button {
+  min-width: 56px;
+  padding: 4px 10px;
+  font-size: 13px;
 }
 .pomo-arc {
   flex: none;
@@ -2338,8 +2368,8 @@ button.pomo-main:hover {
   }
 }
 .pomo.size-4x2 .pomo-glass {
-  width: 75px;
-  height: 89px;
+  width: 54px;
+  height: 64px;
 }
 .pomo-glass :is(.sand, .grain) {
   fill: var(--focus);
@@ -2394,7 +2424,7 @@ button.pomo-main:hover {
 }
 
 .pomo.size-4x2 .pomo-read .num {
-  font-size: 56px;
+  font-size: 28px;
 }
 /* The arc has the time inside it. */
 .pomo.arc.size-2x2 .pomo-read {
@@ -3222,11 +3252,11 @@ html:not(.clear) body::after {
 .pomo.glass {
   position: relative;
 }
-.pomo.glass .pomo-main {
+.pomo.glass.size-2x2 .pomo-main {
   justify-content: center;
   transition: transform 0.22s ease-out;
 }
-.pomo.glass .pomo-keys {
+.pomo.glass.size-2x2 .pomo-keys {
   position: absolute;
   top: 50%;
   right: 12px;
@@ -3237,28 +3267,28 @@ html:not(.clear) body::after {
   transform: translateY(-50%);
   transition: opacity 0.22s ease-out;
 }
-.pomo.glass .pomo-keys button {
+.pomo.glass.size-2x2 .pomo-keys button {
   min-width: 30px;
   min-height: 26px;
   padding: 0 4px;
 }
-.pomo.glass.on:is(:hover, :focus-within) .pomo-main {
+.pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-main {
   transform: translateX(-26px);
 }
-.pomo.glass.on:is(:hover, :focus-within) .pomo-keys {
+.pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-keys {
   opacity: 1;
   pointer-events: auto;
 }
 /* No hover (touch): the controls stay, as a compact row at the bottom, and the glass is smaller. */
 @media (hover: none) {
-  .pomo.glass .pomo-keys {
+  .pomo.glass.size-2x2 .pomo-keys {
     position: static;
     flex-direction: row;
     opacity: 1;
     pointer-events: auto;
     transform: none;
   }
-  .pomo.glass.on:is(:hover, :focus-within) .pomo-main {
+  .pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-main {
     transform: none;
   }
   .pomo.glass.size-2x2 .pomo-glass {
@@ -3267,7 +3297,7 @@ html:not(.clear) body::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pomo.glass .pomo-main {
+  .pomo.glass.size-2x2 .pomo-main {
     transition: none;
   }
 }
