@@ -215,6 +215,8 @@ export type BluetoothDeviceInfo = {
 	connected: boolean,
 	/**  Headphones or speakers: Traywise can connect and disconnect it. */
 	audio: boolean,
+	/**  Its charge in percent, for a connected device that tells Windows. */
+	battery: number | null,
 };
 
 export type BluetoothState = {

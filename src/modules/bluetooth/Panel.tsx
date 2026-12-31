@@ -15,7 +15,9 @@ const BLUETOOTH_OFF = (
 );
 const HEADPHONES = String.fromCodePoint(0xe7f6);
 const CHEVRON = String.fromCodePoint(0xe76c);
-const CHECK = String.fromCodePoint(0xe73e);
+
+/** "80%", for a connected device that says. */
+const charge = (d: BluetoothDeviceInfo) => (d.battery === null ? null : `${d.battery}%`);
 
 const useBluetooth = () => useLive(commands.bluetoothState, events.bluetoothChanged);
 
@@ -83,7 +85,7 @@ function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth
       ) : audio.length === 0 ? (
         <p className="hint">No paired headphones or speakers.</p>
       ) : (
-        <div className="segmented vertical" role="group" aria-label="Paired audio devices">
+        <div className="segmented vertical devices" role="group" aria-label="Paired audio devices">
           {shown.map((d) => (
             <button
               key={d.id}
@@ -93,10 +95,8 @@ function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth
               title={`${d.name}: ${d.connected ? "connected, click to disconnect" : "not connected, click to connect"}`}
               onClick={() => toggle(d)}
             >
-              <span className="icon" aria-hidden>
-                {d.connected ? CHECK : HEADPHONES}
-              </span>
-              {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : failed === d.id ? "Couldn't connect" : d.name}
+              <span className="device-name">{busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : failed === d.id ? "Couldn't connect" : d.name}</span>
+              {charge(d)}
             </button>
           ))}
           {more > 0 && (
@@ -142,7 +142,7 @@ export default function Panel() {
             <span className="grow">
               <span className="tile-label">{d.name}</span>
               <span className="module-desc">
-                {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : d.connected ? "Connected" : "Not connected"}
+                {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : d.connected ? ["Connected", charge(d)].filter(Boolean).join(" · ") : "Not connected"}
               </span>
             </span>
             {/* Windows lets apps connect audio devices only. */}
