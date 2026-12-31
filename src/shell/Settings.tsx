@@ -1,6 +1,6 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState, type ReactNode } from "react";
-import { commands, events, type Accent, type EdgeSide, type Look, type Preset, type Settings } from "../bindings";
+import { commands, events, type Accent, type Look, type Preset, type Settings } from "../bindings";
 import { ModulesPage } from "./ModulesPage";
 import { modules } from "../modules";
 import { useLive } from "./useLive";
@@ -10,11 +10,6 @@ const LOOKS: { id: Look; label: string }[] = [
   { id: "liquid", label: "Tint" },
   { id: "windows", label: "Windows" },
   { id: "glass", label: "Glass" },
-];
-
-const SIDES: { id: EdgeSide; label: string }[] = [
-  { id: "left", label: "Left" },
-  { id: "right", label: "Right" },
 ];
 
 const PRESETS: { id: Preset; label: string }[] = [
@@ -110,101 +105,39 @@ export function SettingsPage(props: Props) {
           <Pick label="Look" options={LOOKS} value={settings.look} onChange={(look) => save({ ...settings, look })} />
         </Row>
         {settings.look === "glass" && (
-          <Row label="Glass" stacked>
-            <Pick
-              label="Glass"
-              options={[
-                { id: "blur", label: "Frosted" },
-                { id: "clear", label: "Clear" },
-              ]}
-              value={settings.glassClear ? "clear" : "blur"}
-              onChange={(b) => save({ ...settings, glassClear: b === "clear" })}
-            />
-          </Row>
-        )}
-        {settings.look === "glass" && (
-          <Row label="Your wallpaper" desc="In the tiles: when there is nothing much behind them" stacked>
-            <Pick
-              label="Your wallpaper"
-              options={[
-                { id: "tiles", label: "In the tiles" },
-                { id: "tray", label: "As a tray" },
-                { id: "off", label: "Off" },
-              ]}
-              value={settings.glassWallpaper}
-              onChange={(glassWallpaper) => save({ ...settings, glassWallpaper })}
-            />
-          </Row>
-        )}
-        {settings.look === "glass" && (
-          <Row label="Line under the title" desc="What matters on each page, now">
-            <input
-              type="checkbox"
-              aria-label="Line under the title"
-              checked={settings.glassLine}
-              onChange={(e) => save({ ...settings, glassLine: e.target.checked })}
-            />
-          </Row>
-        )}
-        {settings.look === "glass" && (
-          <Row label="Style" stacked>
-            <Pick
-              label="Style"
-              options={[
-                { id: "soft", label: "Soft" },
-                { id: "vivid", label: "Vivid" },
-              ]}
-              value={settings.glassVivid ? "vivid" : "soft"}
-              onChange={(v) => save({ ...settings, glassVivid: v === "vivid" })}
-            />
-          </Row>
-        )}
-        {settings.look === "glass" && (
-          <Row label="Accent">
-            <div className="colour-pick" role="radiogroup" aria-label="Accent">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a.id}
-                  role="radio"
-                  aria-checked={settings.glassAccent === a.id}
-                  aria-label={a.label}
-                  title={a.label}
-                  className={settings.glassAccent === a.id ? "on" : ""}
-                  onClick={() => save({ ...settings, glassAccent: a.id })}
-                >
-                  <span className={`swatch glass-swatch accent-${a.id}`} aria-hidden />
-                </button>
-              ))}
-            </div>
-          </Row>
+          <>
+            <Row label="Glass" info="Glass uses more graphics power than the other looks while the panel is open, and none while it's closed.">
+              <Choice label="Glass" options={["Frosted", "Clear"]} value={settings.glassClear} onChange={(glassClear) => save({ ...settings, glassClear })} />
+            </Row>
+            <Row label="Style">
+              <Choice label="Style" options={["Soft", "Vivid"]} value={settings.glassVivid} onChange={(glassVivid) => save({ ...settings, glassVivid })} />
+            </Row>
+            <Row label="Wallpaper" info="In tiles: the glass shows your wallpaper when there is nothing much behind it. Tray: your wallpaper is always behind the tiles.">
+              <Pick
+                label="Wallpaper"
+                options={[
+                  { id: "tiles", label: "In tiles" },
+                  { id: "tray", label: "Tray" },
+                  { id: "off", label: "Off" },
+                ]}
+                value={settings.glassWallpaper}
+                onChange={(glassWallpaper) => save({ ...settings, glassWallpaper })}
+              />
+            </Row>
+            <Row label="Accent">
+              <Swatches label="Accent" options={ACCENTS} swatch={(id) => `glass-swatch accent-${id}`} value={settings.glassAccent} onChange={(glassAccent) => save({ ...settings, glassAccent })} />
+            </Row>
+          </>
         )}
         {settings.look === "dot" && (
           <>
-            <Row label="Accent">
-              <div className="colour-pick" role="radiogroup" aria-label="Accent">
-                {ACCENTS.map((a) => (
-                  <button
-                    key={a.id}
-                    role="radio"
-                    aria-checked={settings.accent === a.id}
-                    aria-label={a.label}
-                    title={a.label}
-                    className={settings.accent === a.id ? "on" : ""}
-                    onClick={() => save({ ...settings, accent: a.id })}
-                  >
-                    {/* Its own accent class, so the dot shows that colour. */}
-                    <span className={`swatch dot-swatch accent-${a.id}`} aria-hidden />
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label="Background" stacked>
+            <Row label="Background">
               <Pick
                 label="Background"
                 options={[
                   { id: "dots", label: "Dots" },
                   { id: "plain", label: "Plain" },
-                  { id: "transparent", label: "Transparent" },
+                  { id: "transparent", label: "None" },
                 ]}
                 value={dotBackground}
                 onChange={(b) =>
@@ -212,77 +145,41 @@ export function SettingsPage(props: Props) {
                 }
               />
             </Row>
+            <Row label="Accent">
+              <Swatches label="Accent" options={ACCENTS} swatch={(id) => `dot-swatch accent-${id}`} value={settings.accent} onChange={(accent) => save({ ...settings, accent })} />
+            </Row>
           </>
         )}
         {settings.look === "liquid" && (
           <>
-            <Row label="Colour">
-              <div className="colour-pick" role="radiogroup" aria-label="Colour">
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    role="radio"
-                    aria-checked={settings.preset === p.id}
-                    aria-label={p.label}
-                    title={p.label}
-                    className={settings.preset === p.id ? "on" : ""}
-                    onClick={() => save({ ...settings, preset: p.id })}
-                  >
-                    {/* Its own preset class, so the swatch shows that preset's colours. */}
-                    <span className={`swatch bg-${p.id}`} aria-hidden />
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label="Tiles" stacked>
+            <Row label="Tiles">
               <Choice label="Tiles" options={["Shaded", "Single hue"]} value={settings.singleHue} onChange={(singleHue) => save({ ...settings, singleHue })} />
+            </Row>
+            <Row label="Colour">
+              <Swatches label="Colour" options={PRESETS} swatch={(id) => `bg-${id}`} value={settings.preset} onChange={(preset) => save({ ...settings, preset })} />
             </Row>
           </>
         )}
-        {settings.look === "windows" && <p className="setting-desc">Follows Windows' light or dark mode and its colours.</p>}
-      </Collapsible>
-
-      <Collapsible title="Opening" summary={settings.edgeOpen ? "Screen edge on" : "Screen edge off"} open={open === "opening"} onToggle={toggle("opening")}>
         <SwitchRow
-          label="Open from the screen edge"
-          desc="Rest the mouse on its middle"
-          checked={settings.edgeOpen}
-          onChange={(edgeOpen) => save({ ...settings, edgeOpen })}
+          label="Status under the title"
+          info="A line on each page with what matters there now, like the volume or the battery."
+          checked={settings.titleLine}
+          onChange={(titleLine) => save({ ...settings, titleLine })}
         />
-        {settings.edgeOpen && (
-          <Row label="Side" stacked>
-            <Pick label="Side" options={SIDES} value={settings.edgeSide} onChange={(edgeSide) => save({ ...settings, edgeSide })} />
-          </Row>
-        )}
-        {settings.edgeOpen && (
-          <SwitchRow
-            label="Show a handle"
-            desc="A small mark on the edge, where to rest the mouse"
-            checked={settings.edgeHandle}
-            onChange={(edgeHandle) => save({ ...settings, edgeHandle })}
-          />
-        )}
-        {settings.edgeOpen && settings.edgeHandle && (
-          <SwitchRow
-            label="Handle in the accent colour"
-            checked={settings.edgeHandleAccent}
-            onChange={(edgeHandleAccent) => save({ ...settings, edgeHandleAccent })}
-          />
-        )}
       </Collapsible>
 
       <Collapsible
-        title="Shortcuts"
-        summary={audioOn ? `${settings.panelShortcut} · ${settings.micShortcut}` : settings.panelShortcut}
-        open={open === "shortcuts"}
-        onToggle={toggle("shortcuts")}
+        title="Opening and shortcuts"
+        summary={`${settings.panelShortcut} · ${settings.edgeOpen ? `${settings.edgeSide === "left" ? "Left" : "Right"} edge` : "Screen edge off"}`}
+        open={open === "opening"}
+        onToggle={toggle("opening")}
       >
-        <Row label="Open Traywise" desc="Opens or closes the panel">
+        <Row label="Open or close">
           <ShortcutPicker keys={settings.panelShortcut} onChange={(panelShortcut) => save({ ...settings, panelShortcut })} />
         </Row>
         {!shortcutWorks && <p className="error">{settings.panelShortcut} is already used by another app: pick other keys.</p>}
-        {open === "shortcuts" && error && <p className="error">{error}</p>}
-        <Row label="Mute microphones" desc={audioOn ? "Or middle-click the tray icon" : "Turn on Audio devices"}>
+        {open === "opening" && error && <p className="error">{error}</p>}
+        <Row label="Mute mics" info={audioOn ? "Or middle-click the tray icon." : "Needs the Audio devices module."}>
           <ShortcutPicker
             keys={settings.micShortcut}
             disabled={!audioOn}
@@ -294,38 +191,60 @@ export function SettingsPage(props: Props) {
             {audio.shortcut.keys} is already used by another app: pick other keys.
           </p>
         )}
+        <Row label="Screen edge" info="Opens Traywise when the mouse rests on the middle of that side of the screen.">
+          <Pick
+            label="Screen edge"
+            options={[
+              { id: "off", label: "Off" },
+              { id: "left", label: "Left" },
+              { id: "right", label: "Right" },
+            ]}
+            value={settings.edgeOpen ? settings.edgeSide : "off"}
+            onChange={(side) => save({ ...settings, edgeOpen: side !== "off", edgeSide: side === "off" ? settings.edgeSide : side })}
+          />
+        </Row>
+        {settings.edgeOpen && (
+          <Row label="Edge handle" info="A small mark on the edge that shows where to rest the mouse.">
+            <Pick
+              label="Edge handle"
+              options={[
+                { id: "off", label: "Off" },
+                { id: "grey", label: "Grey" },
+                { id: "accent", label: "Accent" },
+              ]}
+              value={!settings.edgeHandle ? "off" : settings.edgeHandleAccent ? "accent" : "grey"}
+              onChange={(h) => save({ ...settings, edgeHandle: h !== "off", edgeHandleAccent: h === "off" ? settings.edgeHandleAccent : h === "accent" })}
+            />
+          </Row>
+        )}
       </Collapsible>
 
       <Collapsible title="System" summary={version && `Version ${version}`} open={open === "system"} onToggle={toggle("system")}>
         <SwitchRow label="Start with Windows" checked={autostart ?? false} disabled={autostart === null} onChange={toggleAutostart} />
         <SwitchRow
-          label="Check for updates"
-          desc="About once a day, from GitHub"
+          label="Look for updates daily"
           checked={settings.checkUpdates}
           onChange={(checkUpdates) => save({ ...settings, checkUpdates })}
         />
-        <Row label="Traywise" desc="Free and open source, under the GPL">
-          <span className="setting-value">{version}</span>
-        </Row>
-        <CheckNow />
+        <CheckNow version={version} />
       </Collapsible>
 
-      {error && open !== "shortcuts" && <p className="error">{error}</p>}
+      {error && open !== "opening" && <p className="error">{error}</p>}
     </>
   );
 }
 
 /** Looks for a newer version now. One that's found shows at the top of the panel, with its Install button. */
-function CheckNow() {
+function CheckNow({ version }: { version: string }) {
   const [state, setState] = useState<"idle" | "checking" | "latest" | "found" | "failed">("idle");
   async function check() {
     setState("checking");
     const r = await commands.updateCheck();
     setState(r.status === "error" ? "failed" : r.data ? "found" : "latest");
   }
-  const desc = { idle: "Look for a new version now", checking: "Looking…", latest: "You have the latest version", found: "Found one: see the top of the panel", failed: "Couldn't reach GitHub" }[state];
+  const desc = { idle: "Free and open source", checking: "Looking…", latest: "You have the latest version", found: "Found one: see the top of the panel", failed: "Couldn't reach GitHub" }[state];
   return (
-    <Row label="New version" desc={desc}>
+    <Row label={`Traywise ${version}`} desc={desc}>
       <button disabled={state === "checking"} onClick={check}>
         Check now
       </button>
@@ -351,16 +270,50 @@ export function Collapsible(props: { title: string; summary: string; open: boole
   );
 }
 
-/** A setting: its name (and a line on what it does), then its control; `stacked` puts the
+/** The (i) beside a setting's name: hover it for the explanation. */
+function Info({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <span className="icon info" tabIndex={0} role="img" title={text} aria-label={text} onClick={(e) => e.preventDefault()}>
+      {INFO}
+    </span>
+  );
+}
+
+/** A setting: its name (a line on what it does, or an (i) with more), then its control; `stacked` puts the
  *  control under the name, for choices that need the width. */
-export function Row(props: { label: string; desc?: string; stacked?: boolean; children: ReactNode }) {
+export function Row(props: { label: string; desc?: string; info?: string; stacked?: boolean; children: ReactNode }) {
   return (
     <div className={props.stacked ? "setting stacked" : "setting"}>
       <span className="setting-text">
-        <span className="setting-label">{props.label}</span>
+        <span className="setting-label">
+          {props.label}
+          <Info text={props.info} />
+        </span>
         {props.desc && <span className="setting-desc">{props.desc}</span>}
       </span>
       {props.children}
+    </div>
+  );
+}
+
+/** Colours to pick from: `swatch` gives each its class. */
+function Swatches<T extends string>(props: { label: string; options: { id: T; label: string }[]; swatch: (id: T) => string; value: T; onChange: (value: T) => void }) {
+  return (
+    <div className="colour-pick" role="radiogroup" aria-label={props.label}>
+      {props.options.map((o) => (
+        <button
+          key={o.id}
+          role="radio"
+          aria-checked={props.value === o.id}
+          aria-label={o.label}
+          title={o.label}
+          className={props.value === o.id ? "on" : ""}
+          onClick={() => props.onChange(o.id)}
+        >
+          <span className={`swatch ${props.swatch(o.id)}`} aria-hidden />
+        </button>
+      ))}
     </div>
   );
 }
@@ -372,11 +325,7 @@ export function SwitchRow(props: { label: string; desc?: string; info?: string; 
       <span className="setting-text">
         <span className="setting-label">
           {props.label}
-          {props.info && (
-            <span className="icon info" tabIndex={0} role="img" title={props.info} aria-label={props.info} onClick={(e) => e.preventDefault()}>
-              {INFO}
-            </span>
-          )}
+          <Info text={props.info} />
         </span>
         {props.desc && <span className="setting-desc">{props.desc}</span>}
       </span>

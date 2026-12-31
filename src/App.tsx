@@ -31,6 +31,8 @@ const HOME = String.fromCodePoint(0xe80f);
 const GEAR = String.fromCodePoint(0xe713);
 const POWER = String.fromCodePoint(0xe7e8);
 const BACK = String.fromCodePoint(0xe72b);
+const ADD = String.fromCodePoint(0xe710);
+const RESET = String.fromCodePoint(0xe72c);
 const EDIT = String.fromCodePoint(0xe70f);
 
 /** Pages on the home board, at most. */
@@ -290,8 +292,8 @@ function App() {
             {BACK}
           </button>
         )}
-        {glass && tabbed && enabled.length > 0 ? (
-          <Title view={view} enabled={enabled} line={settings.glassLine}>
+        {tabbed && enabled.length > 0 ? (
+          <Title view={view} enabled={enabled} line={settings.titleLine}>
             {name}
           </Title>
         ) : (
@@ -299,8 +301,11 @@ function App() {
         )}
         {editHome && (
           <>
-            <button className="add-tiles" onClick={() => setAdding(true)}>
-              Add tiles
+            <button className="add-tiles" title="Add tiles" onClick={() => setAdding(true)}>
+              <span className="icon" aria-hidden>
+                {ADD}
+              </span>
+              Add
             </button>
             <button className="primary" onClick={() => setEditing(false)}>
               Done
@@ -349,7 +354,9 @@ function App() {
             />
           </label>
           <button
-            className={confirmReset ? "on" : ""}
+            className={confirmReset ? "on" : "icon-button"}
+            aria-label={confirmReset ? undefined : "Reset"}
+            title="Back to the tiles Traywise starts with"
             onBlur={() => setConfirmReset(false)}
             onClick={() => {
               if (!confirmReset) return setConfirmReset(true);
@@ -357,10 +364,10 @@ function App() {
               save({ ...settings, pages: null, autoArrange: true }); // back to the default board, one page
             }}
           >
-            {confirmReset ? "Reset all?" : "Reset"}
+            {confirmReset ? "Reset all?" : RESET}
           </button>
           <button title="All pages" onClick={() => setOverview(true)}>
-            Pages <Num text={String(current + 1)} />/<Num text={String(pages.length)} />
+            Page <Num text={String(current + 1)} />/<Num text={String(pages.length)} />
           </button>
         </div>
       )}

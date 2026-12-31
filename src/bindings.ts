@@ -343,7 +343,7 @@ export type KeepAwakeState = {
 	endsAt: number | null,
 	/**
 	 *  A Modern Standby PC: Windows goes to standby when the screen turns off, whatever apps ask,
-	 *  so only keeping the display on keeps it awake.
+	 *  so keeping it awake always keeps the display on too.
 	 */
 	screenOffSleeps: boolean,
 	/**  The external screens found, by name: what Docked mode goes by. */
@@ -536,15 +536,15 @@ export type Settings = {
 	/**  Dot: the accent colour. */
 	accent: Accent,
 	/**  Glass: the accent colour (its own choice, so Dot's default red doesn't leak in; blue by default). */
-	glassAccent?: Accent,
+	glassAccent: Accent,
 	/**  Glass: no blur behind the panel; only the tiles, the header and the tab bar are glass, floating over the desktop. */
-	glassClear?: boolean,
+	glassClear: boolean,
 	/**  Glass: Vivid (accent rims, tinted lit tiles, shadows) instead of the default Soft. */
-	glassVivid?: boolean,
+	glassVivid: boolean,
 	/**  Glass: where it shows your wallpaper, whatever window is behind the panel. */
 	glassWallpaper: GlassWallpaper,
-	/**  Glass: a line under each page's title with what matters there now. */
-	glassLine: boolean,
+	/**  A line under each page's title with what matters there now. */
+	titleLine: boolean,
 	/**  Dot: a plain gradient behind the tiles instead of the dot grid. */
 	plainBackground: boolean,
 	/**  Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M". */

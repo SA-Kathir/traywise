@@ -751,7 +751,7 @@
 
 /* ---- Header ------------------------------------------------------------------------------- */
 
-/* The wordmark: TRAYWISE in dot type with an accent dot after it. */
+/* The wordmark: TRAYWISE in dot type. */
 .look-dot h1.wordmark {
   font-family: var(--tw-font-display);
   font-weight: 900;
@@ -760,15 +760,21 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.look-dot h1.wordmark::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  vertical-align: 3px;
-  border-radius: 50%;
-  background: var(--tw-accent-base);
+/* The logo: white tiles and one in the accent, like the tray icon; on a page only that one shows. */
+.look-dot .mark b {
+  --mark: var(--tw-text-primary);
+}
+.look-dot .mark b:first-of-type {
+  --mark: var(--tw-accent-base);
+  z-index: 1;
+}
+.look-dot .title:has(.title-line) h1.wordmark {
+  font-size: 17px;
+  line-height: 17px;
+}
+.look-dot .title-line {
+  font-size: 10px;
+  color: var(--tw-text-secondary);
 }
 
 /* ---- Add tiles tray ---------------------------------------------------------------------- */
@@ -933,19 +939,6 @@
 }
 .look-dot .board-slot.dragging::after {
   display: none;
-}
-/* Add tiles, in the top bar: a glass pill with a plus. */
-.look-dot .add-tiles {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.look-dot .add-tiles::before {
-  content: "\e710"; /* Segoe Fluent "Add" */
-  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
-  font-size: 12px;
-  line-height: 1;
 }
 /* Tighter pills in edit mode, so the title, Add tiles and Done share one row. The edit bar's are
    slimmer than the 32 px pills too, and its page number is small. */
@@ -1392,10 +1385,6 @@
 .look-dot :is(.setting-desc, .setting-value) {
   font-size: 11px;
   color: var(--tw-text-secondary);
-}
-.look-dot .module-idle {
-  font-size: 11px;
-  color: var(--tw-text-tertiary);
 }
 .look-dot button.setting.link:hover .setting-label {
   color: var(--tw-accent-text);

@@ -24,18 +24,15 @@ pub struct Settings {
     /// Dot: the accent colour.
     pub accent: Accent,
     /// Glass: the accent colour (its own choice, so Dot's default red doesn't leak in; blue by default).
-    #[serde(default = "glass_accent_default")]
     pub glass_accent: Accent,
     /// Glass: no blur behind the panel; only the tiles, the header and the tab bar are glass, floating over the desktop.
-    #[serde(default)]
     pub glass_clear: bool,
     /// Glass: Vivid (accent rims, tinted lit tiles, shadows) instead of the default Soft.
-    #[serde(default)]
     pub glass_vivid: bool,
     /// Glass: where it shows your wallpaper, whatever window is behind the panel.
     pub glass_wallpaper: GlassWallpaper,
-    /// Glass: a line under each page's title with what matters there now.
-    pub glass_line: bool,
+    /// A line under each page's title with what matters there now.
+    pub title_line: bool,
     /// Dot: a plain gradient behind the tiles instead of the dot grid.
     pub plain_background: bool,
     /// Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M".
@@ -151,10 +148,6 @@ pub struct BoardTile {
     pub readings: Option<[Reading; 2]>,
 }
 
-fn glass_accent_default() -> Accent {
-    Accent::Blue
-}
-
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -168,7 +161,7 @@ impl Default for Settings {
             glass_clear: false,
             glass_vivid: false,
             glass_wallpaper: GlassWallpaper::Tiles,
-            glass_line: true,
+            title_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Alt+M".into(),
             lower_volume_on_unplug: false,
@@ -437,7 +430,7 @@ mod tests {
             glass_clear: true,
             glass_vivid: true,
             glass_wallpaper: GlassWallpaper::Tray,
-            glass_line: true,
+            title_line: true,
             plain_background: true,
             mic_shortcut: "Ctrl+Shift+F9".into(),
             lower_volume_on_unplug: true,

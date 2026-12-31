@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { commands, events, type ModuleId } from "../bindings";
 import { categories, type Category } from "../modules";
+import { status } from "../modules/keep-awake/status";
 import { battery } from "../modules/system-monitor/battery";
 import { useLive } from "./useLive";
 import { useNow } from "./useNow";
@@ -54,10 +55,10 @@ function Bluetooth() {
 }
 function Awake() {
   const s = useLive(commands.keepAwakeState, events.keepAwakeChanged);
-  return s && (s.active ? "Keeping awake" : "Keep awake off");
+  return s && (s.mode === "off" ? "Keep awake off" : status(s));
 }
 
-/** Glass: the logo, the title and, under it, a line with what matters on this page now. Only modules that are on are asked. */
+/** The logo, the title and, under it, a line with what matters on this page now. Only modules that are on are asked. */
 export function Title({ view, enabled, line, children }: { view: "home" | Category; enabled: ModuleId[]; line: boolean; children: ReactNode }) {
   const on = (id: ModuleId) => enabled.includes(id);
   const lines: Record<"home" | Category, ReactNode> = {
