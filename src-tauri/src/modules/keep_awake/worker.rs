@@ -46,7 +46,7 @@ pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
         let external = external_screens();
         let plugged_in = plugged_in();
         let battery_low = wish.battery_low(plugged_in, battery().map(|b| b.percent));
-        let (system, display) = if battery_low { (false, false) } else { wish.wanted(plugged_in, !external.is_empty()) };
+        let (system, display) = if battery_low { (false, false) } else { wish.wanted(plugged_in, !external.is_empty(), screen_off_sleeps) };
         request.set(system, display);
         publish(&app, &wish, system, battery_low, screen_off_sleeps, external);
 

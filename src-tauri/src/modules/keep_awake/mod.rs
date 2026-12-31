@@ -49,7 +49,7 @@ pub struct KeepAwakeState {
     /// Timed mode only: when it turns off, in milliseconds since 1970 (like JavaScript's `Date.now()`).
     pub ends_at: Option<f64>,
     /// A Modern Standby PC: Windows goes to standby when the screen turns off, whatever apps ask,
-    /// so only keeping the display on keeps it awake.
+    /// so keeping it awake always keeps the display on too.
     pub screen_off_sleeps: bool,
     /// The external screens found, by name: what Docked mode goes by.
     pub external: Vec<String>,
@@ -97,14 +97,14 @@ impl Wish {
     }
 
     /// (keep the system awake, keep the display on)
-    fn wanted(&self, plugged_in: bool, external_display: bool) -> (bool, bool) {
+    fn wanted(&self, plugged_in: bool, external_display: bool, screen_off_sleeps: bool) -> (bool, bool) {
         let system = match self.mode {
             Mode::Off => false,
             Mode::On | Mode::Minutes(_) => true,
             Mode::WhilePluggedIn => plugged_in,
             Mode::WhileExternalDisplay => external_display,
         };
-        (system, system && self.display)
+        (system, system && (self.display || screen_off_sleeps))
     }
 }
 
@@ -210,14 +210,16 @@ mod tests {
 
     #[test]
     fn modes() {
-        assert_eq!(wish(Mode::Off, true).wanted(true, false), (false, false));
-        assert_eq!(wish(Mode::On, false).wanted(false, false), (true, false));
-        assert_eq!(wish(Mode::On, true).wanted(false, false), (true, true));
-        assert_eq!(wish(Mode::Minutes(30), true).wanted(false, false), (true, true));
-        assert_eq!(wish(Mode::WhilePluggedIn, true).wanted(true, false), (true, true));
-        assert_eq!(wish(Mode::WhilePluggedIn, true).wanted(false, false), (false, false), "on battery");
-        assert_eq!(wish(Mode::WhileExternalDisplay, true).wanted(false, true), (true, true));
-        assert_eq!(wish(Mode::WhileExternalDisplay, true).wanted(true, false), (false, false), "no external screen");
+        assert_eq!(wish(Mode::Off, true).wanted(true, false, false), (false, false));
+        assert_eq!(wish(Mode::On, false).wanted(false, false, false), (true, false));
+        assert_eq!(wish(Mode::On, true).wanted(false, false, false), (true, true));
+        assert_eq!(wish(Mode::On, false).wanted(false, false, true), (true, true), "it would sleep with the screen off");
+        assert_eq!(wish(Mode::Off, false).wanted(false, false, true), (false, false));
+        assert_eq!(wish(Mode::Minutes(30), true).wanted(false, false, false), (true, true));
+        assert_eq!(wish(Mode::WhilePluggedIn, true).wanted(true, false, false), (true, true));
+        assert_eq!(wish(Mode::WhilePluggedIn, true).wanted(false, false, false), (false, false), "on battery");
+        assert_eq!(wish(Mode::WhileExternalDisplay, true).wanted(false, true, false), (true, true));
+        assert_eq!(wish(Mode::WhileExternalDisplay, true).wanted(true, false, false), (false, false), "no external screen");
     }
 
     #[test]

@@ -1,24 +1,25 @@
-import { useState } from "react";
 import { commands, events, type KeepAwakeState, type Mode } from "../../bindings";
 import { RING, Ring } from "../../shell/Ring";
 import { Num, Tile } from "../../shell/Tile";
-import { SwitchRow } from "../../shell/Settings";
+import { Pick, Row, SwitchRow } from "../../shell/Settings";
 import { useSettings } from "../../shell/SettingsContext";
 import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import { useNow } from "../../shell/useNow";
 import type { TileProps } from "..";
+import { status } from "./status";
 
 // The tile's icon shows its state: a cup while keeping awake, a sleeping moon while not.
 const AWAKE = String.fromCodePoint(0xec32);
 const ASLEEP = String.fromCodePoint(0xec46);
 
-const MODES: { mode: Mode; label: string }[] = [
-  { mode: "off", label: "Off" },
-  { mode: "on", label: "On" },
-  { mode: "whilePluggedIn", label: "Plugged in" },
-  { mode: "whileExternalDisplay", label: "Docked" },
-];
+/** When it keeps the PC awake. */
+const WHEN = [
+  { id: "on", label: "Always" },
+  { id: "timer", label: "Timer" },
+  { id: "whilePluggedIn", label: "Plugged in" },
+  { id: "whileExternalDisplay", label: "Docked" },
+] as const;
 
 /** Timer lengths the − and + buttons step through, in minutes. */
 const STEPS = [1, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720];
@@ -82,7 +83,7 @@ export function Tiles({ size, open }: TileProps) {
       <span className="tile-detail">
         {state.endsAt !== null && !state.batteryLow
           ? `Until ${new Date(state.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-          : (condition(state) ?? (state.mode === "off" ? "Sleeps as usual" : "Until you turn it off"))}
+          : (condition(state) ?? (state.mode === "off" ? "Can sleep" : "Until you turn it off"))}
       </span>
       <span className="awake-quick">
         {QUICK.map(([label, mode]) => (
@@ -110,70 +111,66 @@ export default function Panel() {
   const state = useKeepAwake();
   const { settings, save } = useSettings();
   if (!state) return null;
+  const { mode } = state;
+  const on = mode !== "off";
   return (
     <>
-      <Controls state={state} />
-      <label className="row">
-        <span className="grow">Keep the display on too</span>
-        <input type="checkbox" checked={state.display} onChange={(e) => commands.keepAwakeSetDisplay(e.target.checked)} />
-      </label>
       <SwitchRow
-        label="Pause on low battery"
-        desc="At 20% or less, until it's plugged in"
-        checked={settings.keepAwakeLowBattery}
-        onChange={(keepAwakeLowBattery) => save({ ...settings, keepAwakeLowBattery })}
+        label="Keep this PC awake"
+        desc={on ? status(state) + (state.active && state.screenOffSleeps ? ", with the screen on" : "") : "Stops it going to sleep by itself"}
+        checked={on}
+        onChange={(on) => setMode(on ? "on" : "off")}
       />
-      <p className="hint">{status(state)}</p>
-      {state.screenOffSleeps && state.active && !state.display && (
-        <p className="hint">
-          This PC goes to sleep when its screen turns off, whatever apps ask (it uses Windows' Modern Standby). To
-          keep it awake, also keep the display on.
-        </p>
+      <Row label="When" stacked>
+        <Pick<(typeof WHEN)[number]["id"] | "off">
+          label="When"
+          options={[...WHEN]}
+          value={typeof mode === "object" ? "timer" : mode}
+          onChange={(id) => setMode(id === "timer" ? { minutes: 30 } : id)}
+        />
+        {state.endsAt !== null && <Timer endsAt={state.endsAt} />}
+      </Row>
+      {/* What only matters while it's on. (A PC that sleeps with its screen off keeps that on anyway.) */}
+      {on && !state.screenOffSleeps && (
+        <SwitchRow
+          label="Keep the screen on too"
+          checked={state.display}
+          onChange={(display) => report("Keep awake", commands.keepAwakeSetDisplay(display))}
+        />
+      )}
+      {on && (
+        <SwitchRow
+          label="Pause on low battery"
+          desc="At 20% or less"
+          checked={settings.keepAwakeLowBattery}
+          onChange={(keepAwakeLowBattery) => save({ ...settings, keepAwakeLowBattery })}
+        />
       )}
     </>
   );
 }
 
-/** The modes, and the timer with − and +: on the page and on the 4×2 tile. */
-function Controls({ state }: { state: KeepAwakeState }) {
-  const [minutes, setMinutes] = useState(30); // the timer length picked, before it's started
-  const now = useNow(state.endsAt !== null);
-
-  const left = state.endsAt === null ? null : Math.max(0, state.endsAt - now);
-  // While a timer runs, − and + step from the time left; otherwise from the length picked.
+/** The time left, with − and + to change it. */
+function Timer({ endsAt }: { endsAt: number }) {
+  const left = Math.max(0, endsAt - useNow(true));
   function step(direction: 1 | -1) {
-    const from = left === null ? minutes : Math.ceil(left / 60000); // a minute not yet over still counts
+    const from = Math.ceil(left / 60000); // a minute not yet over still counts
     const next =
       direction === 1 ? (STEPS.find((s) => s > from) ?? STEPS[STEPS.length - 1]) : ([...STEPS].reverse().find((s) => s < from) ?? STEPS[0]);
-    setMinutes(next);
-    if (left !== null) setMode({ minutes: next });
+    setMode({ minutes: next });
   }
-
   return (
-    <>
-      <div className="segmented">
-        {MODES.map(({ mode, label }) => (
-          <button key={label} className={state.mode === mode ? "on" : ""} onClick={() => setMode(mode)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="segmented timer">
-        <button aria-label="Less time" onClick={() => step(-1)}>
-          −
-        </button>
-        <button
-          className={left !== null ? "on" : "start"}
-          onClick={() => setMode(left === null ? { minutes } : "off")}
-          title={left === null ? "Start the timer" : "Stop the timer"}
-        >
-          {left === null ? `Start ${duration(minutes)}` : <Num text={`${clock(left)} left`} />}
-        </button>
-        <button aria-label="More time" onClick={() => step(1)}>
-          +
-        </button>
-      </div>
-    </>
+    <div className="segmented timer">
+      <button aria-label="Less time" title="Less time" onClick={() => step(-1)}>
+        −
+      </button>
+      <span>
+        <Num text={`${clock(left)} left`} />
+      </span>
+      <button aria-label="More time" title="More time" onClick={() => step(1)}>
+        +
+      </button>
+    </div>
   );
 }
 
@@ -184,21 +181,6 @@ function condition({ mode, active, batteryLow }: KeepAwakeState, tiny = false) {
   if (mode === "whilePluggedIn") return active ? (tiny ? "On" : "Plugged in") : "On battery";
   if (mode === "whileExternalDisplay") return active ? "Docked" : "Undocked";
   return null;
-}
-
-function status(state: KeepAwakeState) {
-  if (state.batteryLow) return "Battery low: your PC can sleep until it's plugged in.";
-  if (state.mode === "whilePluggedIn" && !state.active) return "On battery: your PC can sleep until it's plugged in.";
-  if (state.mode === "whileExternalDisplay")
-    return state.active ? `Docked to ${state.external.join(", ")}: your PC won't go to sleep.` : "No external screen: your PC can sleep until one is connected.";
-  return state.active ? "Your PC won't go to sleep." : "Your PC sleeps as usual.";
-}
-
-/** 90 -> "1 h 30 min" */
-function duration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return [h > 0 && `${h} h`, (m > 0 || h === 0) && `${m} min`].filter(Boolean).join(" ");
 }
 
 /** Milliseconds as "1:05:09" or "29:41". */

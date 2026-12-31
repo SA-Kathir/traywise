@@ -4,7 +4,7 @@ import type { ModuleUi } from "..";
 const keepAwake: ModuleUi = {
   name: "Keep awake",
   icon: String.fromCodePoint(0xec32), // Segoe Fluent "Cafe" (a cup)
-  category: "system",
+  category: "tools",
   description: "Stop the PC sleeping",
   idle: "waits for changes",
   tiles: { "keep-awake": { name: "Keep awake", sizes: ["1x1", "2x1", "2x2"] } },
