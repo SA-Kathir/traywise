@@ -59,20 +59,20 @@ export type ModuleUi = {
 };
 
 /** Every module's UI, keyed by the ids Rust defines. TypeScript errors if one is missing.
- *  This order is the tabs' and the Modules page's order. */
+ *  This order is the one the cards on a tab and the Modules page have. */
 export const modules: Record<ModuleId, ModuleUi> = {
-  "keep-awake": keepAwake,
-  "audio-devices": audioDevices,
-  "quick-toggles": quickToggles,
-  clock,
-  focus,
   "volume-mixer": volumeMixer,
+  "audio-devices": audioDevices,
   "now-playing": nowPlaying,
-  wifi,
-  bluetooth,
-  "system-monitor": systemMonitor,
   displays,
   power,
+  "system-monitor": systemMonitor,
+  wifi,
+  bluetooth,
+  "keep-awake": keepAwake,
+  focus,
+  clock,
+  "quick-toggles": quickToggles,
 };
 
 /** A tile on the board is "<module id>/<kind>", like "quick-toggles/dark": this is its module. */

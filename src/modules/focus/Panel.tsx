@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { commands, type FocusStyle, type Settings } from "../../bindings";
+import type { FocusStyle, Settings } from "../../bindings";
 import { Collapsible, Pick, Row, SwitchRow } from "../../shell/Settings";
 import { useSettings } from "../../shell/SettingsContext";
+import { Num } from "../../shell/Tile";
+import { clock, control, start as startCycle, useCycle } from "./cycle";
 
 const MAX_PRESETS = 4;
 const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 480;
@@ -31,6 +33,7 @@ type Section = "lengths" | "options";
 
 export default function Panel() {
   const { settings, save, showTile } = useSettings();
+  const { state, timed, running, left, word } = useCycle();
   const set = (patch: Partial<Settings>) => save({ ...settings, ...patch });
   const [focus, setFocus] = useState(45);
   const [rest, setRest] = useState(10);
@@ -38,13 +41,31 @@ export default function Panel() {
   const toggle = (s: Section) => () => setOpen(open === s ? null : s);
   const presets = settings.focusPresets;
   // Starting takes you Home to watch the tile, if the board has one; otherwise you stay here.
-  const start = (f: number, r: number) => commands.focusStart(f, r).then(() => showTile("focus/focus"));
+  const start = (f: number, r: number) => startCycle({ focus: f, rest: r }).then(() => showTile("focus/focus"));
   const optionsSummary = [settings.focusStyle === "arc" ? "Arc" : "Hourglass", settings.focusDndFocus && "Do not disturb", settings.focusChime && "Sound"].filter(Boolean).join(", ");
   return (
     <div className="focus-page">
+      {timed && (
+        <div className="setting stacked">
+          <div className="row">
+            <span className="setting-text grow">
+              <span className="setting-label">{running ? word : "Paused"}</span>
+              <span className="setting-desc">Round {state!.round} of 4</span>
+            </span>
+            <Num text={clock(left)} />
+          </div>
+          <div className="focus-starts">
+            <button onClick={() => control(running ? "pause" : "resume")}>{running ? "Pause" : "Resume"}</button>
+            <button title="Skip to the next phase" onClick={() => control("skip")}>
+              Next
+            </button>
+            <button onClick={() => control("end")}>End</button>
+          </div>
+        </div>
+      )}
       <div className="setting stacked">
         <span className="setting-text">
-          <span className="setting-label">Start</span>
+          <span className="setting-label">{timed ? "Start again" : "Start"}</span>
         </span>
         <div className="focus-starts">
           {presets.map((p, i) => (

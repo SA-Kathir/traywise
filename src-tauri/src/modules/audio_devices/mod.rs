@@ -134,7 +134,7 @@ impl Module for AudioDevices {
         self.unregister_shortcut();
         let registered = self.app.global_shortcut().on_shortcut(keys.as_str(), |app, _, event| {
             if event.state == ShortcutState::Pressed {
-                let _ = send(&app.state::<Shared>(), Msg::ToggleMics);
+                toggle_mics(app);
             }
         });
         let error = registered.err().map(|e| e.to_string());
@@ -148,6 +148,11 @@ impl Module for AudioDevices {
 fn send(shared: &Shared, msg: Msg) -> Result<(), String> {
     let tx = shared.tx.lock().unwrap();
     tx.as_ref().ok_or("audio devices is off")?.send(msg).map_err(|e| e.to_string())
+}
+
+/// Mutes every microphone, or unmutes them, like the shortcut. Does nothing while the module is off.
+pub fn toggle_mics(app: &AppHandle) {
+    let _ = send(&app.state::<Shared>(), Msg::ToggleMics);
 }
 
 /// The latest snapshot. Empty while the module is off.

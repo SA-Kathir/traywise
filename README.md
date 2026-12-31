@@ -44,7 +44,7 @@ To uninstall, use **Settings → Apps → Installed apps → Traywise**.
 ## Using it
 
 - **Open or close the panel:** left-click the tray icon, or press **Ctrl+Alt+T**. **Esc** goes back a page, then closes the panel. It opens in the corner of the screen the mouse is on.
-- **Tray menu:** right-click the icon for Settings, Mute microphones, Keep awake and Quit.
+- **Tray menu:** right-click the icon for Settings, Mute microphones, Keep awake, Focus and Quit. Middle-click it to mute or unmute the microphones.
 - **Open from the screen edge:** in **Settings → Opening**, rest the mouse on the middle of the left or right edge of a screen and the panel slides in.
 - **Home board:** tap the pencil (or hold a tile) to move, resize, remove or add tiles, from 1×1 up to 4×2. Picking a tile in Add tiles shows it live, with ‹ › to swipe through its sizes and variants.
 - **Pages:** swipe between up to five board pages (touchpad, touchscreen, Shift + mouse wheel, Ctrl+← / Ctrl+→, or the dots).
@@ -76,7 +76,7 @@ Pick one when you first start Traywise, and change it any time in Settings.
 - **Dot** (default): monochrome tiles, dot-matrix numbers and one accent colour, following Windows' light or dark mode.
 - **Tint**: tiles tinted in one of six colours, on a deep shade of the same colour.
 - **Windows**: flat, like Windows 11's own flyouts.
-- **Glass**: Windows blurs the desktop behind a transparent panel, with dark translucent tiles and a lit rim. Choose a Vivid or Soft style, or a Clear background that leaves only the tiles floating.
+- **Glass**: liquid glass over your desktop. Every tile is a lens that shows what is behind it and bends it at the edges, and lifts when you press it. Windows draws it, so Traywise never sees your screen. Choose a Vivid or Soft style, and Frosted or Clear glass. Over a plain window, the tiles show your wallpaper instead, drawn by Windows too.
 
 The written spec is in [docs/design-system.md](docs/design-system.md).
 
@@ -84,7 +84,7 @@ The written spec is in [docs/design-system.md](docs/design-system.md).
 
 Traywise works locally. It has no accounts, no telemetry and no analytics.
 
-- It doesn't look at your screen or wallpaper, with one small exception: with a **Transparent** Dot background or the **Glass** look, as the panel opens it measures how bright the area behind it is (shrunk to 8 × 8 pixels and averaged into one number). The sample is deleted at once; nothing is saved or sent.
+- It doesn't look at your screen or wallpaper, with one small exception: with the **Glass** look, as the panel opens it measures how bright and how plain the area behind it is (shrunk to 8 × 8 pixels and turned into two numbers). The sample is deleted at once; nothing is saved or sent.
 - The **Wi-Fi** module shows network names, which Windows 11 counts as location use. You'll see Windows' location icon while it reads them, and it only can if location is on for desktop apps.
 - The only network request is the update check (a request to GitHub for the latest version, and a download if you choose to install). You can turn it off in Settings.
 

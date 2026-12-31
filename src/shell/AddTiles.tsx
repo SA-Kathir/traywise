@@ -3,6 +3,7 @@ import type { ModuleId } from "../bindings";
 import { defaultBoard, modules, tileModule, type Size } from "../modules";
 import type { Placed } from "./board";
 import { Gallery } from "./Gallery";
+import { useModal } from "./useModal";
 import { groupOf, kindsIn, optionsOf, type TileOption } from "./options";
 
 // Segoe Fluent Icons glyphs.
@@ -13,10 +14,11 @@ const CHEVRON = String.fromCodePoint(0xe76c);
 
 /** The tray both flows live in: a title, a back button when there is somewhere to go back to, a close button. */
 function Tray({ title, onBack, onClose, label, children }: { title: string; onBack?: () => void; onClose: () => void; label: string; children: ReactNode }) {
+  const tray = useModal(title);
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="tray" role="dialog" aria-label={label}>
+      <section ref={tray} tabIndex={-1} className="tray" role="dialog" aria-modal aria-label={title === label ? label : `${label}: ${title}`}>
         <div className="row">
           {onBack && (
             <button className="icon-button" aria-label="Back" title="Back" onClick={onBack}>

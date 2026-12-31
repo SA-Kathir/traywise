@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { useSend } from "./Slider";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useAsked, useSend } from "./Slider";
 import { Num } from "./Tile";
 
 // The volume and brightness dials: a 270° arc open at the bottom. 1×1 is a ring (hover: it slides
@@ -43,7 +43,13 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
   const tick = useRef(0);
   useEffect(() => {
     const el = root.current!;
+    // A wheel already scrolling the board carries on past the dial: it only takes one started over it.
+    const board = el.closest(".scroll");
+    let passing = -Infinity;
+    const scrolled = () => (passing = performance.now());
+    board?.addEventListener("scroll", scrolled);
     const wheel = (e: WheelEvent) => {
+      if (performance.now() - passing < 250) return void scrolled();
       // A sideways swipe (or Shift + wheel) is the page's: it carries on to the pages' own scrolling.
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
@@ -55,7 +61,10 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
       send(now.current);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      board?.removeEventListener("scroll", scrolled);
+    };
   }, [root, send]);
 }
 
@@ -123,7 +132,7 @@ export function DialTile({
   size,
   noun,
   icon,
-  level,
+  level: reported,
   off,
   detail,
   onChange,
@@ -145,7 +154,9 @@ export function DialTile({
   const big = size === "2x2";
   // While dragging, the arc follows the pointer, not the slightly older value Windows echoes back.
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(onChange);
+  const out = useSend(onChange);
+  const [level, ask] = useAsked(reported);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const shown = off ? 0 : (dragged ?? level);
   const root = useRef<HTMLDivElement>(null);
   useWheel(root, level, send);
@@ -232,10 +243,12 @@ const FADER_DOTS = 13;
 
 function Fader({ item, main }: { item: FaderItem; main: boolean }) {
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(item.onChange);
+  const out = useSend(item.onChange);
+  const [level, ask] = useAsked(item.level);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const root = useRef<HTMLDivElement>(null);
-  useWheel(root, item.level, send);
-  const shown = item.off ? 0 : (dragged ?? item.level);
+  useWheel(root, level, send);
+  const shown = item.off ? 0 : (dragged ?? level);
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const v = clamp(((r.bottom - e.clientY) / r.height) * 100);
@@ -255,7 +268,7 @@ function Fader({ item, main }: { item: FaderItem; main: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={shown}
-        {...keyboard(dragged ?? item.level, setDragged, send)}
+        {...keyboard(dragged ?? level, setDragged, send)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           pick(e);

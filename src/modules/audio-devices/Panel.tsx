@@ -2,6 +2,7 @@ import { commands, events, type AudioDevice, type AudioDevicesState } from "../.
 import { Tile, TileCard } from "../../shell/Tile";
 import { SwitchRow } from "../../shell/Settings";
 import { useSettings } from "../../shell/SettingsContext";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -15,6 +16,8 @@ const useAudioDevices = () => useLive(commands.audioDevicesState, events.audioDe
 
 /** "Headphones (Realtek(R) Audio)" -> "Headphones": the part in brackets is the sound card. */
 const shortName = (name: string) => name.replace(/\s*\(.*\)\s*$/, "") || name;
+
+const muteMics = (muted: boolean) => report("Microphones", commands.audioDevicesMuteMics(muted));
 
 /** A guess from the name: Windows doesn't say whether an output is headphones. */
 const outputIcon = (name: string) => (/headphone|headset|earbud/i.test(name) ? HEADPHONES : SPEAKERS);
@@ -30,7 +33,7 @@ export function Tiles({ kind, size, open }: TileProps) {
         <TileCard size={size} label="Microphone" onOpen={open}>
           <Inputs state={state} />
           {muted !== null && (
-            <button className={muted ? "on" : ""} onClick={() => commands.audioDevicesMuteMics(!muted)}>
+            <button className={muted ? "on" : ""} onClick={() => muteMics(!muted)}>
               {muted ? "Unmute all" : "Mute all"}
             </button>
           )}
@@ -41,9 +44,9 @@ export function Tiles({ kind, size, open }: TileProps) {
         size={size}
         icon={muted ? MIC_OFF : MIC}
         label="Microphones"
-        detail={muted === null ? "None" : muted ? "All muted" : "On"}
-        on={muted === true}
-        onToggle={muted === null ? undefined : () => commands.audioDevicesMuteMics(!muted)}
+        detail={muted === null ? "None" : muted ? "Muted" : "On"}
+        on={muted === false}
+        onToggle={muted === null ? undefined : () => muteMics(!muted)}
         onOpen={open}
       />
     );
@@ -143,7 +146,7 @@ function Mics({ state: { micsMuted } }: { state: AudioDevicesState }) {
           {micsMuted ? MIC_OFF : MIC}
         </span>
         <span className="grow">{micsMuted ? "All microphones muted" : "Microphones on"}</span>
-        <button className={micsMuted ? "on" : ""} onClick={() => commands.audioDevicesMuteMics(!micsMuted)}>
+        <button className={micsMuted ? "on" : ""} onClick={() => muteMics(!micsMuted)}>
           {micsMuted ? "Unmute all" : "Mute all"}
         </button>
       </div>

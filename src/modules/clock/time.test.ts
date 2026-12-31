@@ -10,8 +10,9 @@ const at = new Date("2026-10-31T13:05:30Z");
 check("next minute", toNextMinute(at.getTime()), 30000);
 check("on the minute", toNextMinute(Date.UTC(2026, 9, 31, 13, 5)), 60000);
 
-check("24-hour", time(at, "Europe/London", "en-GB"), { digits: "13:05", period: "" });
-check("12-hour", time(at, "America/New_York", "en-US"), { digits: "9:05", period: "AM" });
+check("24-hour", time(at, "Europe/London", "en-GB"), { digits: "13:05", hours: "13", minutes: "05", period: "" });
+check("12-hour", time(at, "America/New_York", "en-US"), { digits: "9:05", hours: "9", minutes: "05", period: "AM" });
+check("no colon", time(at, "Europe/Copenhagen", "da-DK"), { digits: "14.05", hours: "14", minutes: "05", period: "" });
 
 check("ahead", difference(at, "Asia/Kolkata", "Europe/London"), 330);
 check("behind", difference(at, "America/Los_Angeles", "Europe/London"), -420);

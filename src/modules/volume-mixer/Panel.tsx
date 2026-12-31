@@ -21,6 +21,12 @@ const useMixer = () => useLive(commands.mixerState, events.mixerChanged);
 /** "Headphones (Realtek(R) Audio)" -> "Headphones": the part in brackets is the sound card. */
 const shortName = (name: string) => name.replace(/\s*\(.*\)\s*$/, "") || name;
 
+/** Moving a muted volume unmutes it, as in Windows. */
+const setVolume = (target: Target, muted: boolean) => (v: number) => {
+  commands.mixerSetVolume(target, v);
+  if (muted && v > 0) commands.mixerSetMute(target, false);
+};
+
 /** Home tile, as in the design: the master volume as a number and a bar (1×1: the whole tile
  *  fills to it), the output device's name from 4×1 up, and at 4×2 the apps playing beside it. */
 export function Tiles({ kind, size, open }: TileProps) {
@@ -44,7 +50,7 @@ export function Tiles({ kind, size, open }: TileProps) {
             icon: <span className="dial-icon">{master.muted ? MUTED : SPEAKER}</span>,
             level: master.volume,
             off: master.muted,
-            onChange: (v) => commands.mixerSetVolume("master", v),
+            onChange: setVolume("master", master.muted),
             onToggle: mute,
           },
           ...playing.map((app) => ({
@@ -53,7 +59,7 @@ export function Tiles({ kind, size, open }: TileProps) {
             icon: app.icon ? <img className="fader-img" src={app.icon} alt="" /> : <span className="dial-icon">{APP}</span>,
             level: app.volume,
             off: app.muted,
-            onChange: (v: number) => commands.mixerSetVolume({ app: app.pid }, v),
+            onChange: setVolume({ app: app.pid }, app.muted),
             onToggle: () => commands.mixerSetMute({ app: app.pid }, !app.muted),
           })),
         ]}
@@ -69,7 +75,7 @@ export function Tiles({ kind, size, open }: TileProps) {
         level={master.volume}
         off={master.muted}
         detail={device || undefined}
-        onChange={(v) => commands.mixerSetVolume("master", v)}
+        onChange={setVolume("master", master.muted)}
         onToggle={mute}
         open={open}
       />
@@ -96,7 +102,7 @@ export function Tiles({ kind, size, open }: TileProps) {
         </>
       )}
       <div className="vol-bar">
-        <VolumeSlider name="Master" value={level} onChange={(v) => commands.mixerSetVolume("master", v)} bare />
+        <VolumeSlider name="Volume" value={level} real={master.volume} onChange={setVolume("master", master.muted)} bare />
         <button className="vol-icon" aria-label={master.muted ? "Unmute" : "Mute"} title={master.muted ? "Unmute" : "Mute"} onClick={mute}>
           {master.muted ? MUTED : SPEAKER}
         </button>
@@ -119,7 +125,7 @@ export function Tiles({ kind, size, open }: TileProps) {
               </span>
               <Num text={String(app.muted ? 0 : app.volume)} />
             </div>
-            <VolumeSlider name={app.name} value={app.volume} onChange={(v) => commands.mixerSetVolume({ app: app.pid }, v)} bare />
+            <VolumeSlider name={app.name} value={app.muted ? 0 : app.volume} real={app.volume} onChange={setVolume({ app: app.pid }, app.muted)} bare />
           </div>
         ))}
       </div>
@@ -139,7 +145,7 @@ export default function Panel() {
 
   return (
     <>
-      <Row name="Master" glyph={DEVICE} volume={state.master.volume} muted={state.master.muted} target="master" />
+      <Row name="Volume" glyph={DEVICE} volume={state.master.volume} muted={state.master.muted} target="master" />
       {state.apps.map((app) => (
         <Fragment key={app.pid}>
           <Row
@@ -252,7 +258,7 @@ function Row({ name, icon, glyph, volume, muted, target, output, moved, onOutput
           </button>
         )}
       </span>
-      <VolumeSlider name={name} value={volume} onChange={(v) => commands.mixerSetVolume(target, v)} />
+      <VolumeSlider name={name} value={volume} onChange={setVolume(target, muted)} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 use std::ffi::c_void;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri_specta::Event;
@@ -26,7 +26,7 @@ use windows::core::BOOL;
 use super::glass::{self, Glass};
 use super::webview;
 use crate::module::Modules;
-use crate::settings::{EdgeSide, Look, Settings, SettingsState};
+use crate::settings::{EdgeSide, GlassWallpaper, Look, Settings, SettingsState};
 
 const LABEL: &str = "panel";
 /// A tray click right after the panel lost focus is the same click that closed it, so ignore it.
@@ -60,17 +60,12 @@ pub struct PanelState {
     ready: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     /// The Glass look's blur, while that look is on.
     glass: Mutex<Option<Glass>>,
-    /// Energy saver was on when the app started: Windows draws no blur for the whole run (made anew
-    /// or not, it stays a solid fill), so the UI paints a solid tint. (Turning it on later leaves the
-    /// blur alone.) Once it's off again the app restarts when the panel hides (`hide_now`).
-    no_blur: AtomicBool,
+    /// How plain it was behind the panel as it opened, 0 to 100 (`Behind::plain`).
+    plain: AtomicU8,
 }
 
 pub fn create(app: &tauri::App) -> tauri::Result<()> {
     app.manage(PanelState::default());
-    if crate::modules::power::energy_saver_state() == Some(true) {
-        app.state::<PanelState>().no_blur.store(true, Ordering::Relaxed);
-    }
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title("Traywise")
         .inner_size(WIDTH, HEIGHT)
@@ -192,11 +187,28 @@ pub fn set_shortcut(app: &AppHandle, keys: &str) -> Result<(), String> {
                 toggle(app);
             }
         })
-        .map_err(|e| format!("couldn't use {keys} to open Traywise: {e}"))?;
+        .map_err(|e| {
+            eprintln!("couldn't use {keys} to open Traywise: {e}");
+            format!("{keys} is already used by another app: pick other keys.")
+        })?;
     if let Some(old) = current.replace(keys.to_owned()) {
         let _ = app.global_shortcut().unregister(old.as_str());
     }
     Ok(())
+}
+
+/// Whether the open/close shortcut works. False when another app had it already when Traywise started.
+#[tauri::command]
+#[specta::specta]
+pub fn panel_shortcut_works(state: State<PanelState>) -> bool {
+    state.shortcut.lock().unwrap().is_some()
+}
+
+/// The UI asks for this on the very first start, once setup is drawn.
+#[tauri::command]
+#[specta::specta]
+pub fn open_panel(app: AppHandle) {
+    open(&app);
 }
 
 /// Opens the panel if it isn't already open. Used when Traywise is launched a second time.
@@ -233,10 +245,16 @@ fn show(win: &WebviewWindow) {
     webview::set_active(win, true);
     let hover = win.state::<PanelState>().hover.load(Ordering::Relaxed);
     place(win, hover);
-    sync_glass(win);
     // Before showing it, so the sample is of what's behind the panel, not the panel.
     let settings = win.state::<SettingsState>().get();
-    let backdrop = if framed(&settings) { None } else { win.hwnd().ok().and_then(backdrop_brightness) };
+    let sampled = settings.look == Look::Glass;
+    let behind = if sampled { win.hwnd().ok().and_then(sample_behind) } else { None };
+    win.state::<PanelState>().plain.store(behind.map_or(0, |b| b.plain), Ordering::Relaxed);
+    sync_glass(win);
+    // For how dark the tint has to be (glass.css). Where the wallpaper covers what is behind, that is unknown: medium.
+    let live = win.state::<PanelState>().glass.lock().unwrap().as_ref().is_some_and(Glass::live);
+    let covered = if live { wallpaper_strength(win, &settings) } else { 0.0 };
+    let backdrop = behind.map(|b| (f32::from(b.brightness) * (1.0 - covered) + 50.0 * covered).round() as u8);
     if hover {
         // Shown without taking the keyboard, so typing elsewhere carries on; a click gives it focus.
         // (SW_SHOWNOACTIVATE also un-minimises.)
@@ -274,7 +292,7 @@ fn show(win: &WebviewWindow) {
         page_state(win, None);
     }
     win.state::<Modules>().panel_visible(true);
-    let no_blur = win.state::<PanelState>().no_blur.load(Ordering::Relaxed);
+    let no_blur = crate::modules::power::saver_at_start();
     let _ = PanelShown { backdrop, hover, no_blur }.emit(win);
 }
 
@@ -290,10 +308,19 @@ pub struct PanelShown {
     pub no_blur: bool,
 }
 
-/// How bright the screen is where the panel will appear: Windows shrinks that area to an 8 × 8
-/// sample, which is averaged to one number and then deleted. Nothing is kept or sent anywhere.
-/// (The owner allowed this for transparent looks only; see CLAUDE.md.)
-fn backdrop_brightness(hwnd: HWND) -> Option<u8> {
+/// What the screen is like where the panel will appear.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Behind {
+    /// 0 black to 100 white.
+    brightness: u8,
+    /// 0 colourful or varied, 100 plain.
+    plain: u8,
+}
+
+/// Windows shrinks the area where the panel will appear to an 8 × 8 sample, which becomes two numbers and is then
+/// deleted. Nothing is kept or sent anywhere.
+/// (The owner allowed this for see-through looks only, and it's only done for the one that uses it; see CLAUDE.md.)
+fn sample_behind(hwnd: HWND) -> Option<Behind> {
     let mut r = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
     let mut pixels = [0u8; 8 * 8 * 4];
@@ -323,7 +350,7 @@ fn backdrop_brightness(hwnd: HWND) -> Option<u8> {
         ReleaseDC(None, screen);
         drawn && lines == 8
     };
-    copied.then(|| brightness(&pixels))
+    copied.then(|| Behind { brightness: brightness(&pixels), plain: plain(&pixels) })
 }
 
 /// The average perceived brightness of BGRA pixels, 0 to 100.
@@ -331,6 +358,29 @@ fn brightness(bgra: &[u8]) -> u8 {
     let n = (bgra.len() / 4).max(1) as f64;
     let sum: f64 = bgra.as_chunks::<4>().0.iter().map(|p| 0.0722 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.2126 * f64::from(p[2])).sum();
     (sum / n / 255.0 * 100.0).round() as u8
+}
+
+/// How plain BGRA pixels are, 0 to 100, from how far they are from their average colour (as a share of full brightness):
+/// plain up to 4 %, not at all from 10 %.
+fn plain(bgra: &[u8]) -> u8 {
+    let pixels = bgra.as_chunks::<4>().0;
+    let n = pixels.len().max(1) as f64;
+    let spread = (0..3)
+        .map(|c| {
+            let mean = pixels.iter().map(|p| f64::from(p[c])).sum::<f64>() / n;
+            (pixels.iter().map(|p| (f64::from(p[c]) - mean).powi(2)).sum::<f64>() / n).sqrt()
+        })
+        .fold(0.0, f64::max);
+    ((0.10 - spread / 255.0) / 0.06 * 100.0).clamp(0.0, 100.0).round() as u8
+}
+
+/// How much of the glass's picture the wallpaper covers, 0 to 1.
+fn wallpaper_strength(win: &WebviewWindow, settings: &Settings) -> f32 {
+    match settings.glass_wallpaper {
+        GlassWallpaper::Tiles => f32::from(win.state::<PanelState>().plain.load(Ordering::Relaxed)) / 100.0,
+        GlassWallpaper::Tray => 1.0,
+        GlassWallpaper::Off => 0.0,
+    }
 }
 
 fn hide(win: &WebviewWindow) {
@@ -379,14 +429,13 @@ fn hide_now(win: &WebviewWindow) {
 /// Keep awake is running, which a restart would end.
 fn restart_for_blur(win: &WebviewWindow) {
     let app = win.app_handle();
-    if win.state::<PanelState>().no_blur.load(Ordering::Relaxed)
+    if crate::modules::power::saver_at_start()
         && win.state::<SettingsState>().get().look == Look::Glass
-        && !win.state::<SettingsState>().get().glass_clear
         && crate::modules::power::energy_saver_state() == Some(false)
         && !crate::modules::focus::running(app)
         && !crate::modules::keep_awake::running(app)
     {
-        app.restart();
+        app.request_restart(); // (`restart` here would start the new copy while this one still counts as running)
     }
 }
 
@@ -557,7 +606,7 @@ fn just_reframed(win: &WebviewWindow) -> bool {
     win.state::<PanelState>().reframed_at.lock().unwrap().is_some_and(|t| t.elapsed() < REFRAME_GUARD)
 }
 
-/// A piece of the clear variant in the page's pixels: a tile, the header or the tab bar.
+/// A piece of glass in the page's pixels: a tile, a card or a bar.
 #[derive(Clone, Copy, serde::Deserialize, specta::Type)]
 pub struct ShapeRect {
     x: f64,
@@ -566,10 +615,16 @@ pub struct ShapeRect {
     height: f64,
     radius: f64,
     opacity: f64,
+    /// How much is scrolled out of sight at the left, top, right and bottom.
+    cut: [f64; 4],
+    /// How far a press has lifted it, 0 to 1.
+    lift: f64,
+    /// Not a piece of glass but the tray behind them all.
+    tray: bool,
 }
 
-/// The clear variant has no blur behind the panel, only under its tiles: the page says where they are
-/// (and again whenever they move), an empty list removes it all.
+/// Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
+/// (and again whenever they move), an empty list removes them.
 #[tauri::command]
 #[specta::specta]
 pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
@@ -583,8 +638,9 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
             return;
         };
         let scale = w.scale_factor().unwrap_or(1.0) as f32;
-        let list: Vec<glass::Shape> = shapes
-            .iter()
+        let (tray, pieces): (Vec<ShapeRect>, Vec<ShapeRect>) = shapes.into_iter().partition(|s| s.tray);
+        let physical = |list: Vec<ShapeRect>| -> Vec<glass::Shape> {
+            list.iter()
             .map(|s| glass::Shape {
                 x: s.x as f32 * scale,
                 y: s.y as f32 * scale,
@@ -592,9 +648,12 @@ pub fn glass_shapes(app: AppHandle, shapes: Vec<ShapeRect>) {
                 height: s.height as f32 * scale,
                 radius: s.radius as f32 * scale,
                 opacity: s.opacity as f32,
+                cut: s.cut.map(|c| c as f32 * scale),
+                lift: s.lift as f32,
             })
-            .collect();
-        if let Err(e) = g.set_shapes(&list) {
+            .collect()
+        };
+        if let Err(e) = g.set_tray(physical(tray).pop()).and_then(|()| g.set_shapes(&physical(pieces), scale)) {
             eprintln!("glass shapes failed: {e}");
         }
     });
@@ -611,13 +670,11 @@ fn framed(settings: &Settings) -> bool {
     }
 }
 
-/// Glass look's corner radius, in logical pixels (the CSS uses the same).
-const GLASS_RADIUS: f32 = 32.0;
-/// Glass look: the clear margin round the panel, in logical pixels, for its shadow (`html.look-glass body`
-/// in glass.css has the same number).
+/// Glass look: the clear margin round the panel, in logical pixels, for the tiles' shadows
+/// (`html.look-glass body` in glass.css has the same number).
 const GLASS_PAD: f64 = 16.0;
 
-/// The Glass look's blur exists while that look is on, and fills the window. It has to be made on
+/// The Glass look's glass exists while that look is on. It has to be made on
 /// the thread that owns the window, hence the main thread.
 fn sync_glass(win: &WebviewWindow) {
     let w = win.clone();
@@ -625,37 +682,42 @@ fn sync_glass(win: &WebviewWindow) {
         let state = w.state::<PanelState>();
         let mut glass = state.glass.lock().unwrap();
         let settings = w.state::<SettingsState>().get();
-        // The blur is made once and then only shown or hidden (see `Glass::set_visible`): hidden for the
-        // other looks, and for the clear variant, where the tiles float straight over the desktop.
-        if settings.look != Look::Glass || settings.glass_clear {
+        if settings.look != Look::Glass {
             if let Some(g) = glass.as_mut() {
-                let _ = g.set_visible(false);
-                if settings.look != Look::Glass {
-                    let _ = g.set_shapes(&[]);
-                }
+                let _ = g.hide(); // kept, for when Glass is picked again
             }
-            // Made at start-up even when clear, so switching to the blur later has one to show.
-            if glass.is_some() || settings.look != Look::Glass {
-                return;
+            return;
+        }
+        let (Ok(hwnd), Ok(scale)) = (w.hwnd(), w.scale_factor()) else { return };
+        let mut window = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut window) }.is_err() {
+            return;
+        }
+        // The live picture of the desktop comes from functions Windows doesn't document (shell/desktop.rs). If they
+        // ever crash the app, the note left here is still there at the next start, which then does without them.
+        let first = glass.is_none();
+        let trial = w.path().config_dir().ok().map(|d| d.join("Traywise").join("glass.trial"));
+        if first {
+            let note = env!("CARGO_PKG_VERSION");
+            let crashed = trial.as_ref().and_then(|t| std::fs::read_to_string(t).ok()).is_some_and(|t| t == note);
+            if !crashed && let Some(t) = &trial {
+                let _ = std::fs::write(t, note);
+            }
+            match Glass::attach(hwnd, !crashed) {
+                Ok(g) => *glass = Some(g),
+                Err(e) => eprintln!("glass failed: {e}"),
+            }
+            if crashed {
+                eprintln!("the live desktop crashed last time: using Windows' blur this time");
             }
         }
-        let (Ok(hwnd), Ok(size), Ok(scale)) = (w.hwnd(), w.inner_size(), w.scale_factor()) else { return };
-        let rect = glass::inset(size.width as f32, size.height as f32, GLASS_PAD as f32 * scale as f32, GLASS_RADIUS * scale as f32);
-        match glass.as_mut() {
-            Some(g) => {
-                let _ = g.set_rect(rect);
-                let _ = g.set_visible(!settings.glass_clear);
-                if !settings.glass_clear {
-                    let _ = g.set_shapes(&[]);
-                }
-            }
-            None => match Glass::attach(hwnd, rect) {
-                Ok(g) => {
-                    let _ = g.set_visible(!settings.glass_clear);
-                    *glass = Some(g);
-                }
-                Err(e) => eprintln!("glass blur failed: {e}"),
-            },
+        if let Some(g) = glass.as_mut()
+            && let Err(e) = g.set_window(window, scale as f32, settings.glass_clear, wallpaper_strength(&w, &settings))
+        {
+            eprintln!("glass panel failed: {e}");
+        }
+        if first && let Some(t) = &trial {
+            let _ = std::fs::remove_file(t); // still here: no crash
         }
     });
 }
@@ -725,6 +787,14 @@ mod tests {
         assert_eq!(super::brightness(&[0, 0, 0, 255].repeat(64)), 0);
         assert_eq!(super::brightness(&[255, 255, 255, 255].repeat(64)), 100);
         assert_eq!(super::brightness(&[0, 255, 0, 255, 0, 0, 0, 255].repeat(32)), 36); // half bright green
+    }
+
+    #[test]
+    fn plain() {
+        assert_eq!(super::plain(&[0, 0, 0, 255].repeat(64)), 100, "a black window");
+        assert_eq!(super::plain(&[250, 250, 250, 255, 238, 238, 238, 255].repeat(32)), 100, "a page of text");
+        assert_eq!(super::plain(&[0, 0, 200, 255, 200, 0, 0, 255].repeat(32)), 0, "colours as bright as each other");
+        assert_eq!(super::plain(&[]), 100);
     }
 }
 

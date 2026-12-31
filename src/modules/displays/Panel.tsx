@@ -3,6 +3,7 @@ import { commands, events, type Display, type Project } from "../../bindings";
 import { DialTile, FaderTile } from "../../shell/Dial";
 import { Slider } from "../../shell/Slider";
 import { Num, Tile, TileCard } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
 
@@ -66,7 +67,7 @@ export function Tiles({ kind, size, open }: TileProps) {
   if (kind === "project") return <ProjectTile project={state.project} size={size} open={open} />;
   if (kind === "refresh") return <RefreshTile displays={state.displays} size={size} open={open} />;
   const main = state.displays.find((d) => d.brightness !== null);
-  if (!main) return <Tile size={size} icon={SUN} label="Brightness" detail="Can't change" onOpen={open} />;
+  if (!main) return <Tile size={size} icon={SUN} label="Brightness" detail="No control" onOpen={open} />;
   const level = main.brightness!;
   const changeable = state.displays.filter((d) => d.brightness !== null);
   // The sliders variant: a slider for each screen (three fit).
@@ -113,7 +114,7 @@ export function Tiles({ kind, size, open }: TileProps) {
     );
   // 4×2: a row per screen (three fit).
   return (
-    <div className="tile vol size-4x2">
+    <div className={`tile vol size-4x2${changeable.length > 2 ? " three" : ""}`}>
       <div className="vol-main">
         <div className="vol-head">
           <button className="tile-title" title="Details" onClick={open}>
@@ -157,7 +158,7 @@ function Bar({ display }: { display: Display }) {
 function RefreshTile({ displays, size, open }: { displays: Display[]; size: TileProps["size"]; open: () => void }) {
   const screen = displays.find((d) => d.refresh);
   const refresh = screen?.refresh;
-  if (!screen || !refresh) return <Tile size={size} icon={REFRESH} label="Refresh rate" detail="Can't change" onOpen={open} />;
+  if (!screen || !refresh) return <Tile size={size} icon={REFRESH} label="Refresh rate" detail="Fixed rate" onOpen={open} />;
   const { now, rates } = refresh;
   const next = rates[(rates.indexOf(now) + 1) % rates.length];
   return (
@@ -166,7 +167,7 @@ function RefreshTile({ displays, size, open }: { displays: Display[]; size: Tile
       icon={REFRESH}
       label="Refresh rate"
       detail={`${now} Hz`}
-      onToggle={rates.length > 1 ? () => commands.displaysSetRefresh(screen.id, next) : undefined}
+      onToggle={rates.length > 1 ? () => report("Refresh rate", commands.displaysSetRefresh(screen.id, next)) : undefined}
       onOpen={open}
     />
   );
@@ -231,7 +232,7 @@ function Choices({ project, tile }: { project: Project | null; tile?: boolean })
           className={project === p.project ? "on" : ""}
           title={p.label}
           disabled={!project}
-          onClick={() => commands.displaysSetProject(p.project)}
+          onClick={() => report("Project", commands.displaysSetProject(p.project))}
         >
           <span className="icon" aria-hidden>
             {p.icon}
@@ -243,11 +244,35 @@ function Choices({ project, tile }: { project: Project | null; tile?: boolean })
   );
 }
 
+/** One slider for every screen that can change: it shows their average, and moving it sets them all alike. */
+function AllScreens({ displays }: { displays: Display[] }) {
+  const level = Math.round(displays.reduce((sum, d) => sum + d.brightness!, 0) / displays.length);
+  return (
+    <div className="display-row">
+      <div className="row">
+        <span className="icon" aria-hidden>
+          {SUN}
+        </span>
+        <span className="grow">All screens</span>
+        <Num text={String(level)} />
+      </div>
+      <div className="vol-bar">
+        <Slider name="All screens" what="brightness" value={level} onChange={(v) => displays.forEach((d) => setBrightness(d)(v))} bare />
+        <span className="vol-icon" aria-hidden>
+          {SUN}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Panel() {
   const state = useDisplays();
   if (!state) return null;
+  const changeable = state.displays.filter((d) => d.brightness !== null);
   return (
     <>
+      {changeable.length > 1 && <AllScreens displays={changeable} />}
       {state.displays.map((d) => (
         <div key={d.id} className="display-row">
           <div className="row">
@@ -263,9 +288,9 @@ export default function Panel() {
           {d.refresh && d.refresh.rates.length > 1 && (
             <div className="refresh-row">
               <span>Refresh rate</span>
-              <div className="segmented" role="group" aria-label={`${d.name} refresh rate`}>
+              <div className={d.refresh.rates.length > 4 ? "segmented project-grid rates" : "segmented"} role="group" aria-label={`${d.name} refresh rate`}>
                 {d.refresh.rates.map((hz) => (
-                  <button key={hz} className={hz === d.refresh!.now ? "on" : ""} onClick={() => commands.displaysSetRefresh(d.id, hz)}>
+                  <button key={hz} className={hz === d.refresh!.now ? "on" : ""} onClick={() => report("Refresh rate", commands.displaysSetRefresh(d.id, hz))}>
                     <Num text={`${hz} Hz`} />
                   </button>
                 ))}
