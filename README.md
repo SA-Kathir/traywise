@@ -48,7 +48,7 @@ To uninstall, use **Settings → Apps → Installed apps → Traywise**.
 - **Power menu:** the power button at the top locks, sleeps, restarts or shuts down the PC, signs you out, or quits Traywise.
 - **Open from the screen edge:** in **Settings → Opening**, rest the mouse on the middle of the left or right edge of a screen and the panel slides in.
 - **Home board:** tap the pencil (or hold a tile) to move, resize, remove or add tiles, from 1×1 up to 4×2. Picking a tile in Add tiles shows it live, with ‹ › to swipe through its sizes and variants.
-- **Pages:** swipe between up to five board pages (touchpad, touchscreen, Shift + mouse wheel, Ctrl+← / Ctrl+→, or the dots).
+- **Pages:** swipe between up to five board pages (touchpad or touchscreen), or scroll on from the end of a page (or Shift + mouse wheel, Ctrl+← / Ctrl+→, or the dots).
 - **Other tabs** (Sound, System, Connect) hold each module's full controls.
 
 ## Modules
