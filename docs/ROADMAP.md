@@ -1,6 +1,6 @@
 # Roadmap and status
 
-The single place to see where Traywise is and where it's going. Update it when a release ships, a PR lands, or a plan changes. Last updated: 2026-12-27.
+The single place to see where Traywise is and where it's going. Update it when a release ships, a PR lands, or a plan changes. Last updated: 2027-01-01.
 
 ## Released
 
@@ -17,7 +17,7 @@ Details: `CHANGELOG.md`. Releases: https://github.com/SA-Kathir/traywise/release
 
 ## In progress
 
-- **0.4.1** (on `dev`, not released): the Glass look as liquid glass (frosted or clear, with your wallpaper over a plain background), the logo and a status line in the title bar, a tab bar you can drag through the pages, simpler Settings and Keep awake, and many fixes. On `feature/more-qol`: Network, Disk and Power tiles, a power menu, Windows shortcuts, Bluetooth battery levels, and pausing when headphones disconnect.
+- **The side island** (being designed, mock-ups first): the edge handle swells into a small pill that tells you something (headphones and their battery, Focus finished), opens a little further for a few pinned tiles, and scrolls the volume; a click opens the panel. Then tiles pulled onto the desktop, if they stay light. Nothing polls, and it stays out of full-screen apps.
 
 Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged by pull request; when several run at once, each gets its own git worktree (a sibling folder like `../tw-<name>`), removed once its branch is merged.
 
@@ -28,7 +28,7 @@ Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged 
 - **`traywise://` links:** e.g. `traywise://toggle/wifi`, `traywise://scene/meeting`, so launchers and scripts can drive Traywise.
 - **HDR and resolution quick-switches** (Windows has no simple public call for HDR; refresh rate shipped in 0.4.0).
 - **Keep awake while chosen apps run** (only if it can stay event-driven).
-- **Pinned tiles:** keep a tile (clock, now playing, Focus) on screen without the whole panel.
+- **Small extras:** eject a USB drive, and the battery's health.
 
 ## Later: v0.5.0, then 1.0
 
