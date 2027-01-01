@@ -778,7 +778,7 @@
   text-transform: uppercase;
 }
 /* The logo: on Home, white tiles and one in the accent, like the tray icon. They all move in the accent, as one:
-   the other three only turn white once they're back in their places. */
+   the other three turn white as they land in their places. */
 .look-dot .mark b {
   --mark: var(--tw-accent-base);
 }
@@ -787,7 +787,7 @@
 }
 @media not (prefers-reduced-motion: reduce) {
   .look-dot .mark:not([data-at]) b {
-    transition: translate 520ms var(--run) var(--late, 0ms), background-color 160ms 420ms;
+    transition: translate 520ms var(--run) var(--late, 0ms), background-color 100ms calc(110ms + var(--late, 0ms));
   }
 }
 .look-dot .title:has(.title-line) h1.wordmark {
