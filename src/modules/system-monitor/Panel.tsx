@@ -30,6 +30,8 @@ const PITCH = 7;
  *  two of them side by side, picked on the tile in edit mode. Clicking opens the page. */
 export function Tiles({ kind, size, open, readings }: TileProps) {
   const s = useSample();
+  if (kind === "network") return <NetworkTile s={s} size={size} open={open} />;
+  if (kind === "disk") return <DiskTile s={s} size={size} open={open} />;
   const { settings } = useSettings();
   const ready = s !== null && s.memoryTotal > 0;
   const reading = (id: ReadingId, i: number) => {
@@ -56,6 +58,63 @@ export function Tiles({ kind, size, open, readings }: TileProps) {
       {kind === "monitor"
         ? pairOrDefault(readings, settings.monitorReadings).map(reading)
         : reading(kind as ReadingId, 0)}
+    </button>
+  );
+}
+
+type TileSample = { s: SystemSample | null; size: Size; open: () => void };
+
+/** Network: download and upload side by side; at 2×2 their last minute under them. */
+function NetworkTile({ s, size, open }: TileSample) {
+  const say = (v: number | null | undefined) => (v == null ? "–" : rate(v));
+  const cell = (arrow: string, v: number | null | undefined) => {
+    const [number, unit = ""] = say(v).split(" ");
+    return (
+      <span className="net-cell">
+        <span className="stat-chip-value">
+          <Num text={number} />
+        </span>
+        <span className="tile-detail">
+          {arrow} {unit}
+        </span>
+      </span>
+    );
+  };
+  const name = `Network: download ${say(s?.download)}, upload ${say(s?.upload)}`;
+  return (
+    <button className={`tile stats net size-${size}`} onClick={open} aria-label={name} title={name}>
+      <span className="stat-chip-label">Network</span>
+      <span className="net-pair">
+        {cell("↓", s?.download)}
+        {cell("↑", s?.upload)}
+      </span>
+      {size === "2x2" && s && (
+        <span className="net-graph">
+          <Graph values={s.history.map((p) => p.download)} also={s.history.map((p) => p.upload)} floor={NET_FLOOR} cols={19} rows={5} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Disk (the Windows drive): how full it is, with a bar; at 2×1 the free space too. */
+function DiskTile({ s, size, open }: TileSample) {
+  const ready = s !== null && s.diskTotal > 0;
+  const used = ready ? Math.round((1 - s.diskFree / s.diskTotal) * 100) : 0;
+  const free = ready ? `${gb(s.diskFree)} GB free` : "";
+  const name = ready ? `Disk: ${used}% used, ${free} of ${gb(s.diskTotal)} GB` : "Disk";
+  return (
+    <button className={`tile stats disk size-${size}`} onClick={open} aria-label={name} title={name}>
+      <span className="reading-head">
+        <span className="stat-chip-label">Disk</span>
+        {size !== "1x1" && <span className="tile-detail">{free}</span>}
+      </span>
+      <span className="stat-chip-value">
+        <Num text={ready ? `${used}%` : "–"} />
+      </span>
+      <span className="meter" aria-hidden>
+        <i style={{ width: `${used}%` }} />
+      </span>
     </button>
   );
 }
@@ -290,39 +349,45 @@ function Stat({
  *  and for the Dot look a dot matrix of `cols` × `rows` (each style hides the other). */
 function Graph({
   values,
+  also,
   floor,
   cols = 40,
   rows = 5,
 }: {
   values: number[];
+  /** A second line on the same scale (the network tile's upload). */
+  also?: number[];
   floor: number;
   cols?: number;
   rows?: number;
 }) {
   if (values.length < 2) return <svg className="graph" aria-hidden />;
-  const top = Math.max(floor, ...values) * 1.1; // a little headroom above the peak
+  const top = Math.max(floor, ...values, ...(also ?? [])) * 1.1; // a little headroom above the peak
   // 60 seconds across 59 steps, newest on the right.
-  const points = values
-    .map((v, i) => `${59 - (values.length - 1 - i)},${20 - (v / top) * 20}`)
-    .join(" ");
+  const line = (vs: number[]) =>
+    vs.map((v, i) => `${59 - (vs.length - 1 - i)},${20 - (v / top) * 20}`).join(" ");
+  const points = line(values);
   // Each column is the highest reading in its slice of the minute; columns before the first reading stay dark.
   const per = 60 / cols;
-  const dots = Array.from({ length: cols }, (_, c) => {
-    const slice = values.slice(
-      Math.max(0, values.length - (cols - c) * per),
-      values.length - (cols - 1 - c) * per,
+  const level = (vs: number[], c: number) => {
+    const slice = vs.slice(
+      Math.max(0, vs.length - (cols - c) * per),
+      vs.length - (cols - 1 - c) * per,
     );
-    const lit =
-      slice.length === 0
-        ? 0
-        : Math.max(1, Math.round((Math.max(...slice) / top) * rows));
+    return slice.length === 0
+      ? 0
+      : Math.max(1, Math.round((Math.max(...slice) / top) * rows));
+  };
+  const dots = Array.from({ length: cols }, (_, c) => {
+    const lit = Math.max(level(values, c), also ? level(also, c) : 0);
+    const low = also ? level(also, c) : 0; // the second line's share, in the accent
     return Array.from({ length: rows }, (_, r) => (
       <circle
         key={r}
         cx={c * PITCH + PITCH / 2}
         cy={(rows - 1 - r) * PITCH + PITCH / 2}
         r={2}
-        className={r >= lit ? "off" : c === cols - 1 ? "now" : undefined}
+        className={r >= lit ? "off" : r < low ? "up" : !also && c === cols - 1 ? "now" : undefined}
       />
     ));
   });
@@ -335,6 +400,7 @@ function Graph({
         aria-hidden
       >
         <polyline points={points} />
+        {also && <polyline className="also" points={line(also)} />}
       </svg>
       <svg
         className="graph-dots"
@@ -347,6 +413,7 @@ function Graph({
   );
 }
 
+const gb = (mib: number) => Math.round(mib / 1024);
 const gib = (mib: number) => `${(mib / 1024).toFixed(1)} GB`;
 
 function rate(bytesPerSecond: number) {

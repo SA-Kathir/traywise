@@ -37,7 +37,6 @@ pub fn run(app: AppHandle, rx: Receiver<Msg>) {
         let sample = match msg {
             Ok(Msg::PanelVisible(true)) => {
                 visible = true;
-                sampler.set_gpu(wants_gpu(&app.state::<SettingsState>().get()));
                 sampler.begin()
             }
             Ok(Msg::PanelVisible(false)) => {
@@ -47,17 +46,16 @@ pub fn run(app: AppHandle, rx: Receiver<Msg>) {
                 sampler.history.clear();
                 SystemSample::default()
             }
-            Err(RecvTimeoutError::Timeout) => {
-                // A GPU reading may have been added to (or taken off) the board since the last second.
-                sampler.set_gpu(wants_gpu(&app.state::<SettingsState>().get()));
-                sampler.sample()
-            }
+            Err(RecvTimeoutError::Timeout) => sampler.sample(),
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
         };
         let shared = app.state::<Shared>();
         *shared.state.lock().unwrap() = sample.clone();
         if visible {
             let _ = SystemSampled(sample).emit(&app);
+            // After sending, as opening the GPU counter takes a moment. Each second, since a GPU reading may
+            // have been added to (or taken off) the board.
+            sampler.set_gpu(wants_gpu(&app.state::<SettingsState>().get()));
         }
     }
 }

@@ -11,7 +11,7 @@ const volumeMixer: ModuleUi = {
     mixer: {
       name: "Volume mixer",
       sizes: ["1x1", "2x1", "4x1", "2x2", "4x2"],
-      notes: { "1x1": "a ring; scroll or tap to change", "2x1": "a bar", "4x1": "a bar and the device", "2x2": "a dial for the main volume", "4x2": "the main volume and each app" },
+      notes: { "1x1": "a ring; scroll to change, tap to mute", "2x1": "a bar", "4x1": "a bar and the device", "2x2": "a dial for the main volume", "4x2": "the main volume and each app" },
     },
     "mixer-sliders": { name: "Volume mixer", group: "mixer", sizes: ["2x2"], notes: { "2x2": "a slider each for the main volume and your apps" } },
   },

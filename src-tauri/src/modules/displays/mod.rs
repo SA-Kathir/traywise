@@ -11,8 +11,8 @@ mod worker;
 pub(crate) use worker::external_names;
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use std::thread::JoinHandle;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -108,17 +108,18 @@ pub struct Shared {
     /// Only set while the module is running.
     tx: Mutex<Option<Sender<Msg>>>,
     state: Mutex<DisplaysState>,
+    /// Goes up at each start and stop, so a worker that's still finishing knows it's no longer the one.
+    run: AtomicU32,
 }
 
 pub struct Displays {
     app: AppHandle,
-    worker: Option<JoinHandle<()>>,
 }
 
 impl Displays {
     pub fn new(app: AppHandle) -> Self {
         app.manage(Shared::default());
-        Self { app, worker: None }
+        Self { app }
     }
 }
 
@@ -129,13 +130,14 @@ impl Module for Displays {
 
     fn start(&mut self) -> Result<(), String> {
         let (tx, rx) = channel();
-        *self.app.state::<Shared>().tx.lock().unwrap() = Some(tx);
+        let shared = self.app.state::<Shared>();
+        *shared.tx.lock().unwrap() = Some(tx);
+        let run = shared.run.fetch_add(1, Ordering::Relaxed) + 1;
         let app = self.app.clone();
-        let worker = std::thread::Builder::new()
+        std::thread::Builder::new()
             .name("displays".into())
-            .spawn(move || worker::run(app, rx))
+            .spawn(move || worker::run(app, rx, run))
             .map_err(|e| e.to_string())?;
-        self.worker = Some(worker);
         println!("displays started");
         Ok(())
     }
@@ -145,10 +147,10 @@ impl Module for Displays {
         if let Some(tx) = shared.tx.lock().unwrap().take() {
             let _ = tx.send(Msg::Stop);
         }
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
-        }
-        *shared.state.lock().unwrap() = DisplaysState::default();
+        // Not waited for: a slow monitor would freeze the panel meanwhile, and there's nothing to give back in order.
+        let mut state = shared.state.lock().unwrap();
+        shared.run.fetch_add(1, Ordering::Relaxed);
+        *state = DisplaysState::default();
         println!("displays stopped");
     }
 

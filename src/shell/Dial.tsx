@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { useSend } from "./Slider";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useAsked, useSend } from "./Slider";
 import { Num } from "./Tile";
 
 // The volume and brightness dials: a 270° arc open at the bottom. 1×1 is a ring (hover: it slides
@@ -43,7 +43,13 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
   const tick = useRef(0);
   useEffect(() => {
     const el = root.current!;
+    // A wheel already scrolling the board carries on past the dial: it only takes one started over it.
+    const board = el.closest(".scroll");
+    let passing = -Infinity;
+    const scrolled = () => (passing = performance.now());
+    board?.addEventListener("scroll", scrolled);
     const wheel = (e: WheelEvent) => {
+      if (performance.now() - passing < 250) return void scrolled();
       // A sideways swipe (or Shift + wheel) is the page's: it carries on to the pages' own scrolling.
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       e.preventDefault();
@@ -55,9 +61,33 @@ function useWheel(root: RefObject<HTMLElement | null>, level: number, send: (v: 
       send(now.current);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      board?.removeEventListener("scroll", scrolled);
+    };
   }, [root, send]);
 }
+
+const KEYS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10, Home: -100, End: 100 };
+
+/** Makes a slider focusable and gives it its keys: arrows by 1, PageUp and PageDown by 10, Home and End to
+ *  the ends. As in a drag, `dragged` holds the level until the key is let go. */
+const keyboard = (level: number, setDragged: (v: number | null) => void, send: (v: number) => void) => ({
+  tabIndex: 0,
+  onKeyDown: (e: KeyboardEvent) => {
+    // Leaves alone the button inside the dial and Ctrl+arrows, which turn the page.
+    if (e.target !== e.currentTarget || e.ctrlKey || e.altKey || e.metaKey) return;
+    const by = KEYS[e.key];
+    if (!by) return;
+    e.preventDefault();
+    e.stopPropagation(); // PageUp and PageDown would turn the page too (Pages.tsx)
+    const v = clamp(level + by);
+    setDragged(v);
+    send(v);
+  },
+  onKeyUp: () => setDragged(null),
+  onBlur: () => setDragged(null),
+});
 
 /** Press-and-hold for a − or + button: one step at once, then repeating, faster and faster. Keyboard
  *  activation (a click with no pointer) steps once. `base` is the level to step from while not holding. */
@@ -102,7 +132,7 @@ export function DialTile({
   size,
   noun,
   icon,
-  level,
+  level: reported,
   off,
   detail,
   onChange,
@@ -124,7 +154,9 @@ export function DialTile({
   const big = size === "2x2";
   // While dragging, the arc follows the pointer, not the slightly older value Windows echoes back.
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(onChange);
+  const out = useSend(onChange);
+  const [level, ask] = useAsked(reported);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const shown = off ? 0 : (dragged ?? level);
   const root = useRef<HTMLDivElement>(null);
   useWheel(root, level, send);
@@ -177,6 +209,7 @@ export function DialTile({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={shown}
+        {...keyboard(dragged ?? level, setDragged, send)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           pick(e);
@@ -198,7 +231,7 @@ export function DialTile({
 export type FaderItem = {
   key: string | number;
   name: string;
-  /** A Segoe Fluent Icons glyph or an app's icon image; clicking it mutes. */
+  /** A Segoe Fluent Icons glyph or an app's icon image; clicking it mutes, if there's an `onToggle`. */
   icon: ReactNode;
   level: number;
   off?: boolean;
@@ -210,10 +243,12 @@ const FADER_DOTS = 13;
 
 function Fader({ item, main }: { item: FaderItem; main: boolean }) {
   const [dragged, setDragged] = useState<number | null>(null);
-  const send = useSend(item.onChange);
+  const out = useSend(item.onChange);
+  const [level, ask] = useAsked(item.level);
+  const send = useCallback((v: number) => (ask(v), out(v)), [out, ask]);
   const root = useRef<HTMLDivElement>(null);
-  useWheel(root, item.level, send);
-  const shown = item.off ? 0 : (dragged ?? item.level);
+  useWheel(root, level, send);
+  const shown = item.off ? 0 : (dragged ?? level);
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const v = clamp(((r.bottom - e.clientY) / r.height) * 100);
@@ -233,6 +268,7 @@ function Fader({ item, main }: { item: FaderItem; main: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={shown}
+        {...keyboard(dragged ?? level, setDragged, send)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           pick(e);
@@ -248,9 +284,15 @@ function Fader({ item, main }: { item: FaderItem; main: boolean }) {
           ))}
         </div>
       </div>
-      <button className="fader-icon" aria-label={`Mute ${item.name}`} onClick={item.onToggle}>
-        {item.icon}
-      </button>
+      {item.onToggle ? (
+        <button className="fader-icon" aria-label={`Mute ${item.name}`} onClick={item.onToggle}>
+          {item.icon}
+        </button>
+      ) : (
+        <span className="fader-icon" aria-hidden>
+          {item.icon}
+        </span>
+      )}
     </div>
   );
 }

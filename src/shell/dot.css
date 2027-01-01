@@ -293,24 +293,34 @@
   border-radius: 9px;
 }
 
-/* Tabs: no track; the picked one's icon is in the accent colour. */
+/* Tabs: the same track and inverted pill as the segmented control, so it shows that it can be dragged. 32 px high. */
 .look-dot .tabs {
-  padding: 0;
-  background: none;
+  padding: 3px;
+  border-radius: var(--tw-radius-full);
+  background: var(--tw-control-track);
   box-shadow: none;
 }
 .look-dot .tabs button {
-  padding: 8px 0;
+  min-height: 26px;
+  padding: 5px 0;
   background: transparent;
   box-shadow: none;
-  color: var(--tw-text-tertiary);
+  color: var(--tw-text-secondary);
 }
 .look-dot .tabs button:hover {
   background: transparent;
-  color: var(--tw-text-secondary);
+  color: var(--tw-text-primary);
 }
 .look-dot .tabs button.on {
-  color: var(--tw-accent-text);
+  background: var(--tw-control-fill);
+  color: var(--tw-text-inverse);
+}
+/* While it is dragged (liquid.css), the icons it passes over are inverted. */
+.look-dot.panel .tabs.lifted .tabs-row button {
+  color: var(--tw-text-secondary);
+}
+.look-dot.panel .tabs.lifted .drop .tabs-row button {
+  color: var(--tw-text-inverse);
 }
 
 /* ---- List rows ------------------------------------------------------------------------------ */
@@ -496,6 +506,17 @@
   bottom: 6px;
   color: var(--tw-text-tertiary);
 }
+/* 2x1: a slightly smaller icon well, so longer names keep clear of the edge. */
+.look-dot .tile.size-2x1 .tile-main {
+  column-gap: 8px;
+}
+.look-dot .tile.size-2x1:not(:has(.tile-detail .num)) .tile-icon {
+  width: 32px;
+  height: 32px;
+}
+.look-dot .size-2x1:has(.tile-detail .num) .tile-label {
+  white-space: nowrap;
+}
 
 /* Switched on: the inverted plate with a small accent "live" dot 12 px from the top right. */
 .look-dot .tile.on {
@@ -571,6 +592,25 @@
 .look-dot .vol .num {
   font-size: 20px;
 }
+/* Refresh rates: small digits, so four fit a line. */
+.look-dot .refresh-row .num {
+  font-size: 16px;
+}
+/* Three screens on the 4×2: thinner bars, so the third one fits. */
+.look-dot .vol.three .vol-main {
+  gap: 0;
+}
+.look-dot .vol.three .vol-app .num {
+  font-size: 16px;
+  line-height: 16px;
+}
+.look-dot .vol.three .vol-bar input[type="range"],
+.look-dot .vol.three .vol-bar input[type="range"]::-webkit-slider-runnable-track {
+  height: 18px;
+}
+.look-dot .vol.three .vol-bar input[type="range"]::-webkit-slider-runnable-track {
+  border-radius: var(--tw-radius-sm);
+}
 .look-dot .vol-big .num {
   font-size: 48px;
 }
@@ -600,6 +640,10 @@
 /* Faders in Dot: a column of dots, lit from the bottom, the lead dot growing on hover. */
 .look-dot .fader.main {
   border-color: var(--tw-accent-base);
+}
+/* A brightness fader's icon isn't a button: give it the height Dot's buttons have. */
+.look-dot .fader-icon {
+  min-height: 32px;
 }
 .look-dot .fader-track {
   overflow: visible;
@@ -711,13 +755,20 @@
 .look-dot .graph-dots .off {
   fill: var(--tw-control-track);
 }
-.look-dot .graph-dots .now {
+.look-dot .graph-dots :is(.now, .up) {
   fill: var(--tw-accent-base);
+}
+.look-dot .tile-card .devices button {
+  min-height: 0;
+  font-size: 11px;
+}
+.look-dot .net.size-2x2 .stat-chip-value .num {
+  font-size: 20px;
 }
 
 /* ---- Header ------------------------------------------------------------------------------- */
 
-/* The wordmark: TRAYWISE in dot type with an accent dot after it. */
+/* The wordmark: TRAYWISE in dot type. */
 .look-dot h1.wordmark {
   font-family: var(--tw-font-display);
   font-weight: 900;
@@ -726,15 +777,26 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.look-dot h1.wordmark::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  vertical-align: 3px;
-  border-radius: 50%;
-  background: var(--tw-accent-base);
+/* The logo: on Home, white tiles and one in the accent, like the tray icon. They all move in the accent, as one:
+   the other three turn white as they land in their places. */
+.look-dot .mark b {
+  --mark: var(--tw-accent-base);
+}
+.look-dot .mark:not([data-at]) b:not(:first-of-type) {
+  --mark: var(--tw-text-primary);
+}
+@media not (prefers-reduced-motion: reduce) {
+  .look-dot .mark:not([data-at]) b {
+    transition: translate 520ms var(--run) var(--late, 0ms), background-color 100ms calc(110ms + var(--late, 0ms));
+  }
+}
+.look-dot .title:has(.title-line) h1.wordmark {
+  font-size: 17px;
+  line-height: 17px;
+}
+.look-dot .title-line {
+  font-size: 10px;
+  color: var(--tw-text-secondary);
 }
 
 /* ---- Add tiles tray ---------------------------------------------------------------------- */
@@ -900,19 +962,6 @@
 .look-dot .board-slot.dragging::after {
   display: none;
 }
-/* Add tiles, in the top bar: a glass pill with a plus. */
-.look-dot .add-tiles {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.look-dot .add-tiles::before {
-  content: "\e710"; /* Segoe Fluent "Add" */
-  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
-  font-size: 12px;
-  line-height: 1;
-}
 /* Tighter pills in edit mode, so the title, Add tiles and Done share one row. The edit bar's are
    slimmer than the 32 px pills too, and its page number is small. */
 .look-dot.editing header button:not(.icon-button) {
@@ -962,8 +1011,7 @@
 .look-dot.clear {
   --tw-page-bg: none;
   background: none;
-  /* Experiment: fully solid cards over the desktop (was 92% over black down to 68% over white,
-     from --backdrop sampled as the panel opens). */
+  /* Fully solid cards over the desktop. */
   --tw-glass-alpha: 1;
   --tw-glass-float: rgb(28 28 30 / var(--tw-glass-alpha));
   --tw-glass-float-hover: rgb(48 48 50 / var(--tw-glass-alpha));
@@ -987,7 +1035,7 @@
   box-shadow: inset 0 0 0 1px var(--tw-glass-edge-strong);
 }
 .look-dot.clear .tabs {
-  padding: 0;
+  padding: 3px;
 }
 .look-dot.clear :is(.welcome, .setup-intro) {
   padding: 24px 16px;
@@ -1152,6 +1200,19 @@
   letter-spacing: 0;
   text-transform: none;
   color: inherit;
+}
+/* The gear is a button too, but mustn't make the title taller than while a cycle runs. */
+.look-dot .pomo .pomo-gear {
+  min-height: 0;
+  padding: 0 4px;
+}
+.look-dot .tile.pomo .tile-title .tile-icon {
+  width: auto;
+  height: auto;
+  background: none;
+}
+.look-dot .pomo.size-4x2 .pomo-main {
+  gap: 12px;
 }
 .look-dot .pomo .tile-icon,
 .look-dot .pomo.on .tile-icon {
@@ -1320,6 +1381,10 @@
 .look-dot section > button.net-row {
   width: calc(100% + 16px);
 }
+.look-dot section > .link-row {
+  width: calc(100% + 16px);
+  padding-inline: 8px;
+}
 
 /* ---- OCR-A sizes ------------------------------------------------------------------------------ */
 
@@ -1342,10 +1407,6 @@
 .look-dot :is(.setting-desc, .setting-value) {
   font-size: 11px;
   color: var(--tw-text-secondary);
-}
-.look-dot .module-idle {
-  font-size: 11px;
-  color: var(--tw-text-tertiary);
 }
 .look-dot button.setting.link:hover .setting-label {
   color: var(--tw-accent-text);
@@ -1389,9 +1450,11 @@
 /* Glass with a hairline; the picked one is the inverted plate. */
 .look-dot .segmented.project-grid {
   gap: 6px;
+  padding: 0;
   border-radius: 0;
   background: none;
 }
+
 .look-dot .segmented.project-grid button {
   min-height: 40px;
   padding: 0 10px;

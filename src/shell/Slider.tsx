@@ -17,6 +17,8 @@ export function useSend(onChange: (v: number) => void) {
   return useCallback((v: number) => {
     const wait = SEND_EVERY_MS - (performance.now() - lastSent.current);
     if (wait <= 0) {
+      clearTimeout(timer.current); // it would send an older value after this one
+      timer.current = undefined;
       lastSent.current = performance.now();
       change.current(v);
       return;
@@ -30,27 +32,47 @@ export function useSend(onChange: (v: number) => void) {
   }, []);
 }
 
+/** How long a level that was asked for shows if Windows never reports it. */
+const ASKED_MS = 600;
+
+/** The level to show and to step from: what was last asked for (the setter), until Windows reports it;
+ *  then Windows' own. So quick steps add up, and nothing jumps back while a slow monitor answers. */
+export function useAsked(level: number) {
+  const [asked, setAsked] = useState<number | null>(null);
+  useEffect(() => {
+    if (asked === null) return;
+    if (asked === level) return setAsked(null);
+    const t = setTimeout(() => setAsked(null), ASKED_MS);
+    return () => clearTimeout(t);
+  }, [asked, level]);
+  return [asked ?? level, setAsked] as const;
+}
+
 /** A 0–100 slider that sends at most one change per frame while dragged (volume, brightness).
- *  `name` is read out as "<name> <what>"; `bare`: the slider alone, without its number. */
+ *  `name` is read out as "<name> <what>"; `bare`: the slider alone, without its number; `real`: the level
+ *  behind a muted 0. */
 export function Slider({
   name,
   what = "volume",
   value,
   onChange,
   bare,
+  real,
 }: {
   name: string;
   what?: string;
   value: number;
   onChange: (v: number) => void;
   bare?: boolean;
+  real?: number;
 }) {
   // While dragging, show the thumb where the pointer is, not the slightly older value Windows echoes back.
   const [dragged, setDragged] = useState<number | null>(null);
   const dragging = useRef(false);
   const send = useSend(onChange);
+  const [level, ask] = useAsked(value);
 
-  const shown = dragged ?? value;
+  const shown = dragged ?? level;
   const endDrag = () => {
     dragging.current = false;
     setDragged(null);
@@ -68,8 +90,11 @@ export function Slider({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onChange={(e) => {
-          const v = Number(e.target.value);
+          const picked = Number(e.target.value);
+          // Muted, it shows 0: a key steps from the real level, not from there.
+          const v = dragging.current || real === undefined ? picked : Math.max(0, Math.min(100, real + picked - shown));
           if (dragging.current) setDragged(v);
+          ask(v);
           send(v);
         }}
       />

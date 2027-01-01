@@ -21,7 +21,7 @@ Decisions with the owner:
 | Words | **OCR-A** (public domain, bundled, one weight, no faux bold), a size smaller than the Segoe ramp because it's wide. |
 | Modes | **Dark and light**, following Windows' app mode. |
 | Glass | **Every tile and card is frosted** (level-2 glass), the owner's pick after seeing it in the app. |
-| Background | **Plain** (default), **Dots** or **Transparent** (Settings › Background). It's never read from the desktop, with one exception: Transparent (and the Glass look) samples an 8 × 8 brightness once as the panel opens, then deletes it. |
+| Background | **Plain** (default), **Dots** or **Transparent** (Settings › Background). It's never read from the desktop, with one exception: the Glass look samples an 8 × 8 brightness once as the panel opens, then deletes it. |
 | On tiles | **Inverted plate** (white in dark, black in light) with a 6 px accent "live" dot. Red stays rare. |
 | Danger | **Orange-red, separate from the accent**, so an error never looks like "on". |
 | Board pages (0.3) | As built: **plain dots** at the panel bottom, a **page bar** in edit mode, and tiles move by **dropping them on a page's dot**. (The owner kept their own picks over the Figma pill and Move to bar.) |
@@ -96,7 +96,7 @@ Accent rows show the Red preset.
 | `--tw-effect-shadow` | #000000/40 | #000000/14 | Shadow colour |
 | `--tw-effect-scrim` | #000000/40 | #000000/20 | Behind the Add tiles tray |
 
-**Transparent background** (`.look-dot.clear`): the glass alpha follows the brightness behind the panel, `0.92 − brightness × 0.24` (brightness 0–1 from the 8 × 8 sample), for both `glass-float` and `glass-float-hover`. The header and tab bar get their own frosted cards.
+**Transparent background** (`.look-dot.clear`): the cards are solid (`glass-float` and `glass-float-hover` at full alpha). The header and tab bar get their own frosted cards.
 
 ### Dimension
 
@@ -195,8 +195,15 @@ There are no white specular highlights, no blobs and no refraction. The backgrou
 
 ## Panel layout
 
-- Header 48 px at y 8 (Normal: wordmark + accent dot, then Edit, Settings, Quit; Edit: small "Edit home" title, Add tiles, Done; Page: Back + title).
-- Icon tab bar, 36 px, at y 58: Home, Sound, System, Connect, Tools (only categories with a module on). The selected icon is in the accent colour; there's no track.
+- Header 48 px at y 8 (Normal: logo + title, then Edit, Settings, Power; Edit: small "Edit home" title, + Add, Done; Page: Back + title).
+- **The logo in the header** (`Title.tsx`, every look): its four tiles stand for the four categories. On Home all four are lit; on a category's page the lights run together into its tile. The lights take the look's accent; Dot has three white and one in the accent, like the tray icon; they all move in the accent, and turn white as they land.
+- **Power menu** (`PowerMenu.tsx`): the header's power button opens a tray with Lock, Sleep, Screen off (only on PCs that don't sleep with their screen), Sign out, Restart, Shut down and Quit Traywise. The three that close apps ask once, on the button itself.
+- **A tile with a choice** (`choice` in a module's `index.ts`: Windows shortcuts, System monitor): Add tiles has one entry for it, and its tray has a dropdown (`Select.tsx`) under the live preview for what it shows; the arrows go through the sizes. What the board already has says Added. The System monitor's wide sizes show two readings, so there are two dropdowns, Left and Right. The resize button opens the same tray to switch the tile to something else.
+- **Focus's page:** one sentence on what it does, the saved lengths, Focus for and Then rest for as − 25 min +, and Start. While it runs, only the time, where it is in the cycle, and Pause, Skip and Stop. The rest is under Options.
+- **Status under the title** (Settings › Appearance, on by default): what matters on that page now: the date, the output and volume, the battery and power mode, the network, Keep awake.
+- **On a page, the cards are in order of use:** Volume mixer, Audio devices, Now playing · Displays, Power, System monitor · Wi-Fi, Bluetooth · Keep awake, Focus, Clock.
+- **Settings:** one line a setting: the name at the left, a small control at the right, and an (i) for what needs explaining. A paragraph under a setting is a sign that it should be simpler.
+- Icon tab bar, at y 58: Home, Sound, System, Connect, Tools (only categories with a module on). A track pill with a 3 px inset, 32 px high, and the selected tab is the inverted pill, like the segmented control: something to take hold of. Dragging it along the bar goes through the pages (the same in Tint and Windows, each with its own lit tab).
 - The board starts at y 100. In edit mode, one slim edit bar (Auto-arrange, Reset, a "Pages 1/2" chip that opens the pages overview) replaces the tabs; Add tiles sits in the header beside Done.
 - Board grid (matches `.board`): 4 columns, 76 px square cells, 8 px gaps, 328 px wide. Sizes 1×1 76×76, 2×1 160×76, 4×1 328×76, 2×2 160×160, 4×2 328×160. Dot pads tiles 12 px all round.
 
@@ -229,17 +236,21 @@ Every tile is frosted, with a 20 px radius and 12 px padding. An "on" tile is th
 
 | Tile | Sizes | Content |
 |---|---|---|
-| Toggle (Wi-Fi, Bluetooth, dark mode, desktop icons, lock, mics, output, Do not disturb) | 1×1, 2×1, 2×2 | Icon, name, state ("On", network or device name). 2×2 adds a switch. |
+| Toggle (Wi-Fi, Bluetooth, dark mode, desktop icons, lock, mics, output, Do not disturb) | 1×1, 2×1, 2×2 | Icon, name, state ("On", network or device name). 2×2 adds a switch; Bluetooth's 2×2 lists up to four headphones and speakers instead, one tap to connect, with the battery. Lock is 1×1 only. |
 | Volume | 1×1, 2×1, 4×1, 2×2, 4×2 | 1×1: the whole tile is the level. Bar whose fill is the thumb, value in Doto; 4×2 adds the apps playing. |
-| Stat (CPU, Memory, Download, Upload; Two readings) | 1×1, 2×1, 2×2; 4×1, 4×2 | Doto number + unit, dot-matrix history (lit dots up to each reading, newest column in accent). |
-| Now playing | 1×1, 2×1, 2×2, 4×2 | Cover art (or a music note on the track colour), title, artist, accent progress line, play/pause (inverted circle), next; times in Doto. |
+| Stat (CPU, Memory, GPU; Two readings) | 1×1, 2×1, 2×2; 4×1, 4×2 | Doto number + unit, dot-matrix history (lit dots up to each reading, newest column in accent). |
+| **Network** (0.4.1) | 2×1, 2×2 | Download and upload side by side: the number, its arrow and unit under it; 2×2 adds their last minute. |
+| **Disk** (0.4.1) | 1×1, 2×1 | How full the Windows drive is, over a thin bar; 2×1 adds the free space. |
+| **Windows shortcuts** (0.4.1) | 1×1 | One page of Windows Settings each: its icon and name, and a small "opens outside" mark at the top right, so it is never mistaken for Traywise's own Settings. |
+| Now playing | 2×1, 2×2, 4×2 | Cover art (or a music note on the track colour), title, artist, accent progress line, play/pause (inverted circle), next; times in Doto. |
 | Keep awake | 1×1, 2×1, 2×2 | Countdown in Doto; 2×2 has a 24-dot ring (lit in accent) and quick durations. |
 | **Clock** (0.3) | 1×1, 2×1, 4×1, 2×2, 4×2 × Digital/Analogue | See [Clock](#clock-and-focus). |
 | **Focus** (0.3, Pomodoro in 0.4) | 1×1, 2×1, 2×2, 4×2 | A focus and rest cycle: a half ring of 19 dots (or an hourglass, a setting) with the time, four round dots, and pause / next / end. See [Focus](#focus-pomodoro). |
 | **Brightness** (0.3) | 1×1, 2×1, 4×1, 4×2 (2×2 designed) | Volume anatomy with a sun; 4×2 has one row per display. |
 | **Power mode** (0.3) | 1×1, 2×1 | Leaf / gauge / bolt. 1×1 cycles; 2×1 is a three-step selector. No accent. |
+| **Power** (0.4.1) | 2×2 | The battery over the three power modes in words. |
 | **Battery** (0.3) | 1×1, 2×1 | Dot-matrix cell gauge, % in Doto, time left; status colours below 20 / 10 %. |
-| **Project** (0.3.1) | 1×1, 2×1, 2×2, 4×1, 4×2 | Windows' Project menu: PC only / Duplicate / Extend / 2nd only, drawn as a laptop, two overlapping screens, two side by side and a monitor. 1×1 and 2×1 show the current mode (2×1 with four dots) and open the page; 2×2, 4×1 and 4×2 apply a mode in one tap (icon above the name; 4×2 adds a large preview and a line about the mode). One screen: choices dimmed, "One screen". |
+| **Project** (0.3.1) | 2×1, 2×2, 4×1, 4×2 | Windows' Project menu: PC only / Duplicate / Extend / 2nd only, drawn as a laptop, two overlapping screens, two side by side and a monitor. 2×1 shows the current mode with four dots and opens the page; 2×2, 4×1 and 4×2 apply a mode in one tap (icon above the name; 4×2 adds a large preview and a line about the mode). One screen: choices dimmed, "One screen". |
 
 ## 0.3.0 designs
 
@@ -308,15 +319,24 @@ The same layouts and sizes in Tint and Windows. What changes:
 Figma: v0.4 › Glass look. Styles in `src/shell/glass.css` and `glass-widgets.css`; the blur is `src-tauri/src/shell/glass.rs`.
 
 - **Always dark.** One dark look in Windows' light and dark mode.
-- **The window** is 16 px bigger than the panel all round (`GLASS_PAD` in `shell/panel.rs`), clear, so the panel can cast a shadow; the panel stays where it always was.
-- **The panel:** Windows blurs the desktop behind it (a host backdrop brush); the page adds a light dark tint (20 %), a dark 1.5 px outline with a soft inner shadow, a 1.5 px rim lit with the accent at the top left and bottom right over an even thin edge, a 32 px radius and the same drop shadow the tiles have.
-- **Tiles and cards:** a dark translucent sheet (36 % of #0E1116), 24 px radius, a 1 px gradient rim lit at the top left and bottom right, a light lip just inside it and a deep drop shadow (`0 12 24 -6`); no blur of their own and no white fill or glare. The tab bar and the round buttons at the top carry the same shadows.
-- **Selected or on:** the accent in the rim (hot at the two lit corners), the text and icons; the body is the same dark glass with a trace of the accent. No glow behind it. Switches turn lit accent glass; slider fills are the accent as frosted glass.
-- **Style** (Settings › Appearance): **Soft** (default) has no drop shadow under tiles and no accent rim; a lit tile is tinted 15 % → 8 % with the accent, and its text and icons take it. **Vivid** has a deep drop shadow under every tile and lit tiles with a 2 px accent rim hottest at the two corners, a blue lip and a light tint (hover lights the corners the same way). `.glass-vivid` in `glass.css`.
-- **Clear background** (Settings › Appearance): no blur, tint, outline or panel shadow. The tiles get a darker sheet, the name of the app and the header buttons share one big pill, the tab bar is a pill, and settings cards are nearly solid so text behind them can't show through.
+- **No panel.** Only the pieces of glass float over the desktop. The window is 16 px bigger than the page all round (`GLASS_PAD` in `shell/panel.rs`), clear, for the tiles' shadows. The first-run page, which is text with no glass of its own, lies on a solid sheet.
+- **The glass** (`shell/glass.rs`, `shell/desktop.rs`): liquid glass. Every tile, card and bar, and the title's bar, is a lens over a live picture of the desktop that Windows draws and Traywise can't read. Its rim bends what is behind it: the closer to the edge, the further in it looks. Where Windows doesn't give the picture, the tiles use its ordinary blur.
+- **Frosted** (Settings › Appearance › Glass): blurred 10 px, its light evened out and its colours kept (`Tone` in `glass.rs`), under a milky tint (#343539, 30 % to 60 % from the brightness sample). What is behind comes through as soft patches of colour.
+- **Clear:** nearly sharp (2.2 px, so that words behind it don't compete with the ones on it), and dimmed (#0E1116, 28 % to 70 %).
+- **The bend** is the same in both: the middle is flat, and a narrow rim (20 px Frosted, 24 px Clear) bends steeply, looking up to 60 px in at the very edge. White text keeps at least 4.5:1 over a white page.
+- **What is not on a tile or a card** (Edit home's bar, a message) gets glass of its own.
+- **Something to bend** (Settings › Appearance › Your wallpaper): over a plain window glass has nothing to show. **In the tiles** (default): the plainer it is behind the panel, the more the glass shows the wallpaper instead, the whole of it fitted to the panel; over anything colourful it is left alone. **As a tray:** always, and the same picture is also a tray behind the tiles (20 px radius). **Off:** only what is really behind. The wallpaper is never read, so its brightness is unknown: the tints are then medium, and Clear is toned down too.
+- **Tiles, cards and bars:** 12 px radius (9 px for what sits inside: tabs, buttons, segments), and in Vivid a soft drop shadow. The edge is white 12 %, 1.7 px, the same all the way round: a border, since an edge cut out of a gradient came out thinner round the corners.
+- **Selected or on:** tinted in the accent. Switches turn lit accent glass; slider fills are the accent as frosted glass.
+- **Style** (Settings › Appearance): **Soft** (default): a lit tile is an even sheet of the accent (46 % → 34 %) with near-white text, no light or glow. **Vivid:** a lit tile is frosted glass held up to the light: milky in the accent, brightest at the top and along its edges, an accent edge, a faint glow under it, white text. Over a bright desktop its body darkens so the text reads. `.glass-vivid` in `glass.css`.
+- **No light on the rims:** a light inside the edge read as a white outline. A quiet even edge (white 12 %) and a dark line outside it (black 28 %) set a tile off instead.
+- **Presses** (`press.ts`, the end of `glass.css`): a pressed tile lifts like the drop below. It swells 5.5 % on a spring, light in the accent spreads from the pointer, its lens gets stronger, it leans up to 7 px after a pointer that drags away, and a tile that switches on flares. Pressing a small control in a tile (a slider, a button) stirs the tile only a third as much, and the control gives and springs back itself; a held slider knob swells into a drop of clear glass. A quick click still shows the whole lift. Not with reduced motion, and nothing runs once it has settled.
+- **The liquid tab bar** (`Tabs.tsx`, `drop.ts`): pressing it lifts the lit tab into a drop of clearer glass in the same accent (86 × 48, 16 px radius) that enlarges the icons 1.28 × and bends them at its rim. Dragging it goes through the pages, each sliding in from its side. It stretches with speed, pulls the bar along past either end, and settles as the lit tab. It only exists while it moves, and not with reduced motion.
+- **Legibility:** tints are darker the brighter the desktop, and text on glass has a soft shadow.
+- **The title's buttons** are plain icons on its bar, with a box only when hovered or pressed.
 - **Accent:** its own choice in Settings (blue by default; green, amber, violet, red). `--tw-glass-accent` is the soft colour for text and rims, `--tw-glass-blue` the deeper one for lit glass. Focus's break phase takes a second colour.
-- **Bright desktops:** the one 8 × 8 brightness sample (also used by transparent Dot) darkens the Clear tiles and the tile text's shadow over bright wallpapers. See the privacy note in CLAUDE.md.
-- **Energy saver:** Windows draws no blur while it's on, so the page switches to a solid frosted grey. Windows decides this when the app starts: Traywise restarts itself when it's switched off again (when the panel closes, and not while a Focus cycle or Keep awake is running).
+- **Bright desktops:** the one 8 × 8 brightness sample darkens the tints of all glass and of lit tiles over bright wallpapers. See the privacy note in CLAUDE.md.
+- **Energy saver:** Windows draws no blur while it's on, so every piece turns a solid grey. Windows decides this when the app starts: Traywise restarts itself when it's switched off again (when the panel closes, and not while a Focus cycle or Keep awake is running).
 
 ## Open questions
 

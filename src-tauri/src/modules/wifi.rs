@@ -13,7 +13,7 @@ use windows::Networking::Connectivity::{NetworkAuthenticationType, NetworkInform
 use windows::Security::Credentials::PasswordCredential;
 use windows::core::{HSTRING, Result};
 
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::radios::{blocking, mta, radio_on, set_radio};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, specta::Type)]
@@ -177,8 +177,8 @@ pub async fn wifi_state() -> WifiState {
 #[specta::specta]
 pub async fn wifi_scan(app: AppHandle) -> std::result::Result<(), String> {
     blocking(move || {
-        if let Some(adapter) = adapter().map_err(|e| e.to_string())? {
-            adapter.ScanAsync().and_then(|scan| scan.join()).map_err(|e| e.to_string())?;
+        if let Some(adapter) = adapter().map_err(|e| refused("wifi", e))? {
+            adapter.ScanAsync().and_then(|scan| scan.join()).map_err(|e| refused("wifi", e))?;
         }
         publish(&app);
         Ok(())
@@ -203,7 +203,10 @@ pub async fn wifi_set_on(app: AppHandle, on: bool) -> std::result::Result<(), St
 #[specta::specta]
 pub async fn wifi_connect(app: AppHandle, ssid: String, password: Option<String>) -> std::result::Result<(), String> {
     blocking(move || {
-        let result = connect(&ssid, password).unwrap_or_else(|e| Err(e.to_string()));
+        let result = connect(&ssid, password).unwrap_or_else(|e| {
+            eprintln!("wifi: {e}");
+            Err("couldn't connect. Try More Wi-Fi settings below.".into())
+        });
         publish(&app);
         result
     })
@@ -220,7 +223,7 @@ fn connect(ssid: &str, password: Option<String>) -> Result<std::result::Result<(
             best = Some(n);
         }
     }
-    let Some(network) = best else { return Ok(Err(format!("{ssid} is out of range"))) };
+    let Some(network) = best else { return Ok(Err("out of range".into())) };
     let result = match password {
         Some(p) => {
             let credential = PasswordCredential::new()?;
@@ -233,9 +236,12 @@ fn connect(ssid: &str, password: Option<String>) -> Result<std::result::Result<(
         WiFiConnectionStatus::Success => Ok(()),
         WiFiConnectionStatus::InvalidCredential => Err("wrong password".into()),
         WiFiConnectionStatus::Timeout => Err("the network didn't answer".into()),
-        WiFiConnectionStatus::NetworkNotAvailable => Err(format!("{ssid} is out of range")),
+        WiFiConnectionStatus::NetworkNotAvailable => Err("out of range".into()),
         WiFiConnectionStatus::UnsupportedAuthenticationProtocol => Err("this network needs Windows' own Wi-Fi settings".into()),
-        status => Err(format!("couldn't connect ({status:?})")),
+        status => {
+            eprintln!("wifi: {status:?}");
+            Err("couldn't connect. Try More Wi-Fi settings below.".into())
+        }
     })
 }
 
@@ -243,7 +249,7 @@ fn connect(ssid: &str, password: Option<String>) -> Result<std::result::Result<(
 #[specta::specta]
 pub async fn wifi_disconnect(app: AppHandle) -> std::result::Result<(), String> {
     blocking(move || {
-        let result = adapter().map_err(|e| e.to_string()).and_then(|a| a.map_or(Ok(()), |a| a.Disconnect().map_err(|e| e.to_string())));
+        let result = adapter().map_err(|e| refused("wifi", e)).and_then(|a| a.map_or(Ok(()), |a| a.Disconnect().map_err(|e| refused("wifi", e))));
         publish(&app);
         result
     })

@@ -49,7 +49,7 @@ export function WhatsNew({ version }: { version: string }) {
     <section className="notice">
       <div className="row">
         <span className="grow">Traywise updated to {version}</span>
-        <button onClick={() => commands.openReleaseNotes(version)}>See what's new</button>
+        <button onClick={() => (commands.openReleaseNotes(version), save({ ...settings, lastSeenVersion: version }))}>See what's new</button>
         <button aria-label="Dismiss" title="Dismiss" onClick={() => save({ ...settings, lastSeenVersion: version })}>
           ✕
         </button>
