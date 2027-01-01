@@ -1263,11 +1263,12 @@ section > .link-row:only-child {
 @media not (prefers-reduced-motion: reduce) {
   /* The lights run to their places one after another. */
   .mark b {
-    transition: translate 520ms linear(0, 0.047, 0.163, 0.317, 0.483, 0.643, 0.784, 0.901, 0.993, 1.061 36%, 1.127, 1.15, 1.142, 1.114, 1.078, 1.043, 1.013 62%, 0.982, 0.978, 0.983, 0.992, 1.002, 1);
+    --run: linear(0, 0.047, 0.163, 0.317, 0.483, 0.643, 0.784, 0.901, 0.993, 1.061 36%, 1.127, 1.15, 1.142, 1.114, 1.078, 1.043, 1.013 62%, 0.982, 0.978, 0.983, 0.992, 1.002, 1);
+    transition: translate 520ms var(--run) var(--late, 0ms);
   }
-  .mark b:nth-of-type(2) { transition-delay: 25ms; }
-  .mark b:nth-of-type(3) { transition-delay: 50ms; }
-  .mark b:nth-of-type(4) { transition-delay: 75ms; }
+  .mark b:nth-of-type(2) { --late: 25ms; }
+  .mark b:nth-of-type(3) { --late: 50ms; }
+  .mark b:nth-of-type(4) { --late: 75ms; }
   .title-line {
     animation: title-line 260ms ease-out;
   }
