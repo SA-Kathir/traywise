@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import type { ModuleId } from "../bindings";
 import { defaultBoard, modules, tileModule, type Size } from "../modules";
 import { cycle, pairOrDefault, READING_CHOICES } from "../modules/system-monitor/readings";
+import { Guard } from "./Guard";
 import { useSettings } from "./SettingsContext";
-import { add, COLUMNS, compact, move, pack, remove, shift, type Placed } from "./board";
+import { add, COLUMNS, compact, move, nearestSize, pack, remove, renameReplaced, shift, type Placed } from "./board";
 import { groupOf, optionsOf } from "./options";
 import { Pending } from "./useLive";
 
@@ -25,6 +26,8 @@ const SCROLL_ZONE_PX = 48;
 const APPEAR_MS = 260;
 const REMOVE_MS = 160;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** How far an arrow key looks for a place where the tile lands somewhere else: past the tallest tile. */
+const STEP_CELLS = 3;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const cells = (size: Size) => size.split("x").map(Number) as [w: number, h: number];
@@ -46,18 +49,17 @@ export function newTile(id: string): Placed {
 
 /** The pages to show: the saved ones (or the default board as one page, before it's first changed),
  *  less any tile this version doesn't know (a hand-edited or newer settings file), whose module is
- *  off, or that's already on an earlier page. A size the tile no longer comes in (Keep awake's old
- *  2×2) becomes its default size. */
+ *  off, or that's already on an earlier page. A size the tile no longer comes in becomes the nearest one it has. */
 export function pagesToShow(saved: Placed[][] | null, enabled: ModuleId[], auto: boolean): Placed[][] {
   if (!saved?.length) return [startingBoard(enabled)];
   const seen = new Set<string>();
-  return saved.map((page) => {
+  return renameReplaced(saved).map((page) => {
     const known = page.flatMap((t) => {
       const module = tileModule(t.id);
       const kind = enabled.includes(module) && !seen.has(t.id) && modules[module].tiles[kindOf(t.id)];
       seen.add(t.id);
       if (!kind) return [];
-      return [kind.sizes.includes(sizeOf(t)) ? t : { ...newTile(t.id), x: t.x, y: t.y }];
+      return [kind.sizes.includes(sizeOf(t)) ? t : { ...t, ...nearestSize(kind.sizes, t) }];
     });
     // A resized tile may now overlap its neighbours: settle them either way.
     return auto ? pack(known) : compact(known);
@@ -69,7 +71,8 @@ export function pagesToShow(saved: Placed[][] | null, enabled: ModuleId[], auto:
  *  changed (it's the default). */
 export function withModules(saved: Placed[][] | null, before: ModuleId[], after: ModuleId[], auto: boolean) {
   if (!saved) return null;
-  const pages = saved.map((page) => page.filter((t) => after.includes(tileModule(t.id))));
+  // Tiles of a module switched off stay in the file (pagesToShow leaves them out), so they come back where they were.
+  const pages = [...saved];
   let first = pages[0] ?? [];
   for (const [id] of defaultBoard) {
     const module = tileModule(id);
@@ -155,6 +158,9 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
   };
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const swallowClick = useRef(false);
+  // The board as last drawn, for a removal that waits for its fade: another edit may have come in between.
+  const latest = useRef({ tiles, auto, onChange });
+  latest.current = { tiles, auto, onChange };
 
   // While dragging, the others make room live; the drop keeps what's shown.
   const shown = drag?.moved ? drag.tiles : tiles;
@@ -237,6 +243,21 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
     return () => cancelAnimationFrame(frame);
   }, [drag?.moved]);
 
+  // Esc while dragging puts the tile back (App.tsx's Esc comes after and leaves handled ones alone).
+  useEffect(() => {
+    if (!drag) return;
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      cancelDrag();
+    };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [!drag]);
+  useEffect(() => {
+    if (!editing && dragging.current) cancelDrag(); // the panel closed or opened again mid-drag
+  }, [editing]);
+
   function cancelPress() {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -244,9 +265,10 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
 
   function pointerDown(e: PointerEvent<HTMLDivElement>, t: Placed) {
     if (e.button !== 0) return;
+    swallowClick.current = false; // a release off the tile left it set
     if (!editing) {
       // Long-press to edit, but not on a slider: holding one is how it's dragged.
-      if ((e.target as Element).closest("input")) return;
+      if ((e.target as Element).closest("input, [role=slider], .dial-step")) return;
       press.current = {
         x: e.clientX,
         y: e.clientY,
@@ -332,7 +354,10 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
 
   /** Removes a tile, after it fades out. */
   function removeTile(t: Placed) {
-    const done = () => onChange(remove(tiles, t.id, auto));
+    const done = () => {
+      const { tiles, auto, onChange } = latest.current;
+      onChange(remove(tiles, t.id, auto));
+    };
     const el = slot(t.id);
     if (!el || reducedMotion()) return done();
     el.animate([{}, { opacity: 0, transform: "scale(0.9)" }], { duration: REMOVE_MS, easing: "ease-in", fill: "forwards" });
@@ -347,7 +372,13 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
       e.preventDefault();
       const [dx, dy] = step;
       // With auto-arrange, left and right step through the order; "one cell left" may not change it.
-      onChange(auto ? (dx !== 0 ? shift(tiles, t.id, dx as -1 | 1) : move(tiles, t.id, t.x, t.y + dy, true)) : compact(move(tiles, t.id, t.x + dx, t.y + dy, false)));
+      const by = (n: number) =>
+        auto ? (dx !== 0 ? shift(tiles, t.id, dx as -1 | 1) : move(tiles, t.id, t.x, t.y + dy * n, true)) : compact(move(tiles, t.id, t.x + dx * n, t.y + dy * n, false));
+      // One cell may not be enough to get past a tall neighbour: as many as it takes, but no more.
+      const moved = (next: Placed[]) => next.some((o) => o.id === t.id && (o.x !== t.x || o.y !== t.y));
+      let next = by(1);
+      for (let n = 2; n <= STEP_CELLS && !moved(next); n++) next = by(n);
+      onChange(next);
       // The tile's element stays the same (keyed by id), so it keeps the focus.
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -398,9 +429,11 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
             onKeyDown={editing ? (e) => keyDown(e, t) : undefined}
           >
             <div className="board-tile" inert={editing}>
-              <Suspense fallback={<Pending />}>
-                <Tiles kind={kindOf(t.id)} size={size} open={() => open(module)} readings={t.readings} />
-              </Suspense>
+              <Guard fallback={<div className={`tile size-${size}`} title={`${name} couldn't be shown`} />}>
+                <Suspense fallback={<Pending />}>
+                  <Tiles kind={kindOf(t.id)} size={size} open={() => open(module)} readings={t.readings} />
+                </Suspense>
+              </Guard>
             </div>
             {editing && (
               <>
@@ -432,7 +465,7 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
                   <button
                     className="tile-badge tile-resize"
                     aria-label={`Change ${name}, now ${label}`}
-                    title="Change size or look"
+                    title="Change this tile"
                     onClick={() => onChangeTile(t)}
                   >
                     {RESIZE}

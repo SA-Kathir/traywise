@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Placed } from "./board";
 import { Num } from "./Tile";
+import { useModal } from "./useModal";
 
 // Segoe Fluent Icons glyphs.
 const ADD = String.fromCodePoint(0xe710);
@@ -33,6 +34,7 @@ export function PagesOverview({
   const [order, setOrder] = useState<number[] | null>(null);
   const drag = useRef<{ from: number; x: number; y: number; moved: boolean } | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
+  const tray = useModal();
   const shown = order ?? pages.map((_, i) => i);
 
   /** Saves `next` (indices into `pages`), keeping the page that was on screen on screen. */
@@ -74,7 +76,8 @@ export function PagesOverview({
     setOrder(null);
   }
 
-  function keyDown(e: KeyboardEvent, i: number) {
+  function keyDown(e: KeyboardEvent<HTMLElement>, i: number) {
+    if (e.target !== e.currentTarget) return; // the × has its own keys
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     const at = shown.indexOf(i);
     if (by && !e.ctrlKey && shown[at + by] !== undefined) {
@@ -82,6 +85,7 @@ export function PagesOverview({
       const next = [...shown];
       [next[at], next[at + by]] = [next[at + by], next[at]];
       reorder(next);
+      (e.currentTarget.parentElement!.children[at + by] as HTMLElement).focus(); // stay on the page that moved
     } else if (e.key === "Delete") {
       e.preventDefault();
       if (pages.length > 1) remove(i);
@@ -94,7 +98,7 @@ export function PagesOverview({
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="tray" role="dialog" aria-label="Pages">
+      <section ref={tray} tabIndex={-1} className="tray" role="dialog" aria-modal aria-label="Pages">
         <div className="row">
           <h1 className="grow">Pages</h1>
           <button className="icon-button" aria-label="Close" title="Close" onClick={onClose}>
@@ -134,7 +138,7 @@ export function PagesOverview({
             </div>
           ))}
           {canAdd && (
-            <button className="thumb thumb-add" aria-label="Add a page" title="Add a page" onClick={() => onChange([...pages, []], current)}>
+            <button className="thumb thumb-add" aria-label="Add a page" title="Add a page" onClick={() => onChange([...pages, []], pages.length)}>
               {ADD}
             </button>
           )}

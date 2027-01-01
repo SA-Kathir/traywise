@@ -79,6 +79,8 @@ enum Msg {
     Refresh,
     /// The default output device changed, or one was plugged in or removed: reopen them all.
     DeviceChanged,
+    /// The panel opened or closed. While it's closed, changes are only noted.
+    Visible(bool),
     Stop,
 }
 
@@ -130,6 +132,10 @@ impl Module for VolumeMixer {
         }
         *shared.state.lock().unwrap() = MixerState::default();
         println!("volume-mixer stopped");
+    }
+
+    fn panel_visible(&mut self, visible: bool) {
+        let _ = send(&self.app.state::<Shared>(), Msg::Visible(visible));
     }
 }
 

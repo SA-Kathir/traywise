@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { ModuleId } from "../bindings";
-import { defaultBoard, modules, tileModule, type Size } from "../modules";
+import { defaultBoard, modules, tileModule } from "../modules";
 import type { Placed } from "./board";
 import { Gallery } from "./Gallery";
-import { groupOf, kindsIn, optionsOf, type TileOption } from "./options";
+import { useModal } from "./useModal";
+import { freeGroups, groupOf, nameOf, optionsOf, type TileOption } from "./options";
 
 // Segoe Fluent Icons glyphs.
 const ADD = String.fromCodePoint(0xe710);
@@ -11,12 +12,13 @@ const CLOSE = String.fromCodePoint(0xe711);
 const BACK = String.fromCodePoint(0xe72b);
 const CHEVRON = String.fromCodePoint(0xe76c);
 
-/** The tray both flows live in: a title, a back button when there is somewhere to go back to, a close button. */
-function Tray({ title, onBack, onClose, label, children }: { title: string; onBack?: () => void; onClose: () => void; label: string; children: ReactNode }) {
+/** The tray both flows (and the power menu) live in: a title, a back button when there is somewhere to go back to, a close button. */
+export function Tray({ title, onBack, onClose, label, children }: { title: string; onBack?: () => void; onClose: () => void; label: string; children: ReactNode }) {
+  const tray = useModal(title);
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="tray" role="dialog" aria-label={label}>
+      <section ref={tray} tabIndex={-1} className="tray" role="dialog" aria-modal aria-label={title === label ? label : `${label}: ${title}`}>
         <div className="row">
           {onBack && (
             <button className="icon-button" aria-label="Back" title="Back" onClick={onBack}>
@@ -46,18 +48,14 @@ export function AddTiles({
 }: {
   enabled: ModuleId[];
   tiles: Placed[];
-  onAdd: (id: string, size: Size) => void;
+  onAdd: (o: TileOption) => void;
   onClose: () => void;
   openModules: () => void;
 }) {
   const [picked, setPicked] = useState<ModuleId | null>(null);
   const [pickedTile, setPickedTile] = useState<string | null>(null);
   const onBoard = new Set(tiles.map((t) => t.id));
-  /** The module's tiles not on the board yet (a tile and its variants count as one). */
-  const free = (id: ModuleId) =>
-    [...new Set(Object.entries(modules[id].tiles).map(([kind, t]) => t.group ?? kind))].filter(
-      (group) => !kindsIn(id, group).some((kind) => onBoard.has(`${id}/${kind}`)),
-    );
+  const free = (id: ModuleId) => freeGroups(id, onBoard);
   const available = enabled.filter((id) => free(id).length > 0);
   // Adding a module's last tile empties it: fall back to the list.
   const module = picked && available.includes(picked) ? picked : null;
@@ -69,10 +67,10 @@ export function AddTiles({
     const options = optionsOf(module, group);
     // Opens on the tile's size on the default board (or its smallest).
     const first = defaultBoard.find(([id]) => id === `${module}/${group}`)?.[1];
-    const start = Math.max(0, options.findIndex((o) => o.id === `${module}/${group}` && o.size === first));
+    const start = Math.max(0, options.findIndex((o) => (modules[module].choice ? !onBoard.has(o.id) : o.id === `${module}/${group}` && o.size === first)));
     return (
-      <Tray title={modules[module].tiles[group].name} onBack={back} onClose={onClose} label="Add tiles">
-        <Gallery options={options} start={start} action="Add" onPick={({ id, size }) => onAdd(id, size)} />
+      <Tray title={nameOf(module, group)} onBack={back} onClose={onClose} label="Add tiles">
+        <Gallery options={options} start={start} taken={modules[module].choice ? onBoard : undefined} action="Add" onPick={onAdd} />
       </Tray>
     );
   }
@@ -81,7 +79,7 @@ export function AddTiles({
       {module
         ? groups.map((g) => (
             <button key={g} className="link-row" onClick={() => setPickedTile(g)}>
-              <span className="grow">{modules[module].tiles[g].name}</span>
+              <span className="grow">{nameOf(module!, g)}</span>
               <span className="icon" aria-hidden>
                 {CHEVRON}
               </span>
@@ -113,14 +111,16 @@ export function AddTiles({
 }
 
 /** The resize button's tray: the same gallery, for one tile on the board, opening on what it is now. */
-export function ChangeTile({ tile, onPick, onClose }: { tile: Placed; onPick: (o: TileOption) => void; onClose: () => void }) {
+export function ChangeTile({ tile, tiles, onPick, onClose }: { tile: Placed; tiles: Placed[]; onPick: (o: TileOption) => void; onClose: () => void }) {
   const module = tileModule(tile.id);
-  const group = groupOf(module, tile.id.slice(tile.id.indexOf("/") + 1));
+  const kind = tile.id.slice(tile.id.indexOf("/") + 1);
+  const group = groupOf(module, kind);
+  const others = new Set(tiles.filter((t) => t.id !== tile.id).map((t) => t.id));
   const options = optionsOf(module, group);
   const now = options.findIndex((o) => o.id === tile.id && o.size === `${tile.w}x${tile.h}`);
   return (
-    <Tray title={`Change ${modules[module].tiles[group].name}`} onClose={onClose} label="Change tile">
-      <Gallery options={options} start={Math.max(0, now)} current={now < 0 ? undefined : now} action="Apply" onPick={onPick} />
+    <Tray title={modules[module].choice ? "Change tile" : `Change ${modules[module].tiles[kind].name}`} onClose={onClose} label="Change tile">
+      <Gallery options={options} start={Math.max(0, now)} current={now < 0 ? undefined : now} taken={modules[module].choice ? others : undefined} readings={tile.readings} action="Apply" onPick={onPick} />
     </Tray>
   );
 }

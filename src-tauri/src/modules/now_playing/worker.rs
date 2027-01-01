@@ -105,15 +105,15 @@ where
     })
 }
 
-/// Subscribes to every session's changes.
+/// Subscribes to every session's changes. One that has just closed is left out.
 fn watch(manager: &SessionManager, tx: &Sender<Msg>) -> Result<Vec<Watched>> {
     let sessions: Vec<Session> = manager.GetSessions()?.into_iter().collect();
     let ids: Vec<String> = sessions.iter().map(|s| s.SourceAppUserModelId().unwrap_or_default().to_string()).collect();
     let keys = keys(ids.iter().map(String::as_str));
-    sessions
+    Ok(sessions
         .into_iter()
         .zip(keys)
-        .map(|(session, key)| {
+        .map(|(session, key)| -> Result<Watched> {
             let tokens = [
                 session.MediaPropertiesChanged(&handler(tx, {
                     let key = key.clone();
@@ -124,7 +124,8 @@ fn watch(manager: &SessionManager, tx: &Sender<Msg>) -> Result<Vec<Watched>> {
             ];
             Ok(Watched { key, session, tokens })
         })
-        .collect()
+        .filter_map(|w| w.inspect_err(|e| eprintln!("now-playing: skipped an app: {e}")).ok())
+        .collect())
 }
 
 fn publish(

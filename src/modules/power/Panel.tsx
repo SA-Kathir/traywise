@@ -1,5 +1,6 @@
 import { commands, events, type Battery, type PowerMode } from "../../bindings";
 import { Num, Tile, TileCard } from "../../shell/Tile";
+import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import { battery as batteryText } from "../system-monitor/battery";
 import type { TileProps } from "..";
@@ -65,6 +66,7 @@ export function Tiles({ kind, size, open }: TileProps) {
     );
   }
   const mode = state.mode;
+  if (kind === "power") return <PowerCard state={state} open={open} />;
   const current = MODES.find((m) => m.mode === mode);
   if (size === "2x1" && current)
     return (
@@ -79,9 +81,33 @@ export function Tiles({ kind, size, open }: TileProps) {
       icon={MODE_ICON}
       label="Power mode"
       detail={current ? (size === "1x1" ? current.short : current.label) : "None"}
-      onToggle={next && !state.energySaver ? () => commands.powerSetMode(next.mode) : undefined}
+      onToggle={next && !state.energySaver ? () => report("Power mode", commands.powerSetMode(next.mode)) : undefined}
       onOpen={open}
     />
+  );
+}
+
+/** 2×2: the battery (or, on a PC without one, the mode's name) on top, the three modes in words underneath. */
+function PowerCard({ state, open }: { state: NonNullable<ReturnType<typeof usePower>>; open: () => void }) {
+  const b = state.battery;
+  const current = MODES.find((m) => m.mode === state.mode);
+  return (
+    <TileCard size="2x2" label="Power" detail={b?.charging ? <span className="icon">{BOLT}</span> : undefined} onOpen={open}>
+      {b ? (
+        <div className={`battery-row${low(b.percent)}`}>
+          <span className="battery-big">
+            <Num text={`${b.percent}%`} />
+          </span>
+          <span className="battery-gauge">
+            <Gauge percent={b.percent} />
+            <span className="tile-detail">{left(b)}</span>
+          </span>
+        </div>
+      ) : (
+        <span className="power-mode">{current?.label ?? "Power"}</span>
+      )}
+      {state.mode ? <Modes mode={state.mode} locked={state.energySaver} vertical /> : <p className="hint">Needs the Balanced power plan.</p>}
+    </TileCard>
   );
 }
 
@@ -104,9 +130,9 @@ function Gauge({ percent }: { percent: number }) {
 }
 
 /** `locked`: Energy saver is on, so Windows overrides the mode; dim the choices and ignore clicks. */
-function Modes({ mode, icons, locked }: { mode: PowerMode; icons?: boolean; locked?: boolean }) {
+function Modes({ mode, icons, locked, vertical }: { mode: PowerMode; icons?: boolean; locked?: boolean; vertical?: boolean }) {
   return (
-    <div className={`segmented${icons ? " icons" : ""}${locked ? " unavailable" : ""}`} role="radiogroup" aria-label="Power mode">
+    <div className={`segmented${vertical ? " vertical modes" : ""}${icons ? " icons" : ""}${locked ? " unavailable" : ""}`} role="radiogroup" aria-label="Power mode">
       {MODES.map((m) => (
         <button
           key={m.mode}
@@ -115,7 +141,7 @@ function Modes({ mode, icons, locked }: { mode: PowerMode; icons?: boolean; lock
           className={mode === m.mode ? "on" : ""}
           title={locked ? `${m.label}: Energy saver is on` : m.label}
           disabled={locked}
-          onClick={() => commands.powerSetMode(m.mode)}
+          onClick={() => report("Power mode", commands.powerSetMode(m.mode))}
         >
           {icons ? (
             <span className="icon" aria-hidden>

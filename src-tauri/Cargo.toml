@@ -1,6 +1,6 @@
 [package]
 name = "traywise"
-version = "0.4.0"
+version = "0.4.1"
 description = "Free, open-source Windows tray toolkit"
 license = "GPL-3.0-or-later"
 authors = ["Traywise contributors"]
@@ -42,6 +42,8 @@ windows = { version = "0.62", features = [
     "Win32_Devices_Display",
     "Foundation_Collections",
     "Foundation_Numerics",
+    "Wdk_System_SystemServices",
+    "Graphics_Effects",
     "System",
     "UI_Composition",
     "UI_Composition_Desktop",
@@ -49,6 +51,9 @@ windows = { version = "0.62", features = [
     "Media_Control",
     "Storage_Streams",
     "Win32_Devices_FunctionDiscovery",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_Dwm",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
@@ -69,6 +74,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Variant",
     "Win32_System_WinRT",
     "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
     "Win32_System_Wmi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",

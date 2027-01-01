@@ -15,7 +15,7 @@ const displays: ModuleUi = {
     },
     "brightness-sliders": { name: "Brightness", group: "brightness", sizes: ["2x2"], notes: { "2x2": "a slider for each screen" } },
     refresh: { name: "Refresh rate", sizes: ["1x1", "2x1"] },
-    project: { name: "Project", sizes: ["1x1", "2x1", "2x2", "4x1", "4x2"] },
+    project: { name: "Project", sizes: ["2x1", "2x2", "4x1", "4x2"] },
   },
   Tiles: lazy(() => import("./Panel").then((m) => ({ default: m.Tiles }))),
   Panel: lazy(() => import("./Panel")),

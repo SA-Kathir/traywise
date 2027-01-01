@@ -19,11 +19,16 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             shell::panel::quit,
             shell::panel::hide_panel,
             shell::panel::glass_shapes,
+            shell::panel::panel_shortcut_works,
+            shell::panel::open_panel,
+            shell::power_menu::power_action,
+            shell::power_menu::power_screen_off_sleeps,
             settings::get_settings,
             settings::set_settings,
             settings::get_autostart,
             settings::set_autostart,
             updater::update_available,
+            updater::update_check,
             updater::update_install,
             updater::open_release_notes,
             modules::volume_mixer::mixer_state,
@@ -50,6 +55,7 @@ fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             modules::displays::displays_set_refresh,
             modules::displays::displays_set_project,
             modules::quick_toggles::quick_toggles_state,
+            modules::quick_toggles::quick_toggles_connectivity,
             modules::quick_toggles::quick_toggles_set_dark,
             modules::quick_toggles::quick_toggles_set_desktop_icons,
             modules::quick_toggles::quick_toggles_lock,
@@ -124,7 +130,7 @@ pub fn run() {
         .setup(move |app| {
             bindings.mount_events(app);
             // The tray first: modules mark its icon (muted, keeping awake) as soon as they start.
-            shell::tray::create(app)?;
+            shell::tray::create(app.handle())?;
             // Then settings and modules, before the panel: its UI asks for settings as soon as it loads.
             let settings = settings::SettingsState::load(app.handle())?;
             let modules = module::Modules::new(app.handle());
@@ -135,18 +141,24 @@ pub fn run() {
             app.manage(updater::UpdateState::default());
             updater::check(app.handle());
             modules::power::watch_energy_saver();
+            modules::power::watch_wake(app.handle());
             shell::panel::create(app)?;
             shell::edge::apply(app.handle(), &app.state::<settings::SettingsState>().get());
             let keys = app.state::<settings::SettingsState>().get().panel_shortcut;
-            if let Err(e) = shell::panel::set_shortcut(app.handle(), &keys) {
-                eprintln!("{e}");
-            }
+            let _ = shell::panel::set_shortcut(app.handle(), &keys); // (says why itself; Settings shows it)
             #[cfg(feature = "autotest")]
             shell::panel::autotest(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        // Quitting or Windows shutting down or signing out. Installing an update never gets here
+        // (see `updater::check`).
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                modules::focus::leaving(app);
+            }
+        });
 }
 
 #[cfg(test)]

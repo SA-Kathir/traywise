@@ -1,6 +1,6 @@
 # Roadmap and status
 
-The single place to see where Traywise is and where it's going. Update it when a release ships, a PR lands, or a plan changes. Last updated: 2026-11-14.
+The single place to see where Traywise is and where it's going. Update it when a release ships, a PR lands, or a plan changes. Last updated: 2027-01-01.
 
 ## Released
 
@@ -11,12 +11,15 @@ The single place to see where Traywise is and where it's going. Update it when a
 | 0.3.0 | 2026-11-03 | Displays, Power, Clock and Focus modules, per-app audio output, board pages, a new open and close animation, the Liquid look renamed Tint, a new app icon |
 | 0.3.1 | 2026-11-07 | Tray menu and accent icon, Esc, Pomodoro Focus (arc or hourglass), choose the microphone, Shortcuts in Settings, larger Project tiles, a calmer System monitor, in-app updates with progress |
 | 0.4.0 | 2026-11-14 | The Glass look, dials and sliders for Volume and Brightness, a gallery for adding and resizing tiles, GPU usage, refresh rate, hotspot and airplane tiles, Docked keep awake, every screen supported |
+| 0.4.1 | 2027-01-01 | Glass as real liquid glass; dragging through the tabs; a power menu; Windows shortcuts; Network, Disk and Power tiles; Bluetooth battery levels; simpler Focus, Keep awake and Settings; many fixes |
 
 Details: `CHANGELOG.md`. Releases: https://github.com/SA-Kathir/traywise/releases
 
 ## In progress
 
-Nothing. Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged by pull request; when several run at once, each gets its own git worktree (a sibling folder like `../tw-<name>`), removed once its branch is merged.
+- **The side island** (being designed, mock-ups first): the edge handle swells into a small pill that tells you something (headphones and their battery, Focus finished), opens a little further for a few pinned tiles, and scrolls the volume; a click opens the panel. Then tiles pulled onto the desktop, if they stay light. Nothing polls, and it stays out of full-screen apps.
+
+Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged by pull request; when several run at once, each gets its own git worktree (a sibling folder like `../tw-<name>`), removed once its branch is merged.
 
 ## Next: a minor update, then v0.5.0 (proposed, not started)
 
@@ -25,7 +28,7 @@ Nothing. Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and i
 - **`traywise://` links:** e.g. `traywise://toggle/wifi`, `traywise://scene/meeting`, so launchers and scripts can drive Traywise.
 - **HDR and resolution quick-switches** (Windows has no simple public call for HDR; refresh rate shipped in 0.4.0).
 - **Keep awake while chosen apps run** (only if it can stay event-driven).
-- **Pinned tiles:** keep a tile (clock, now playing, Focus) on screen without the whole panel.
+- **Small extras:** eject a USB drive, and the battery's health.
 
 ## Later: v0.5.0, then 1.0
 

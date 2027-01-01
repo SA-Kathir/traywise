@@ -10,7 +10,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 use tauri_specta::Event;
 use windows::Devices::Bluetooth::{BluetoothDevice, BluetoothLEDevice};
-use windows::Devices::Enumeration::DeviceInformation;
+use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
 use windows::Devices::Radios::RadioKind;
 use windows_collections::IIterable;
 use windows::Foundation::IReference;
@@ -24,7 +24,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, STGM_READ};
 use windows::core::{GUID, HSTRING, Interface, Result};
 
 use crate::audio;
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::radios::{blocking, mta, radio_on, set_radio};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, specta::Type)]
@@ -45,6 +45,8 @@ pub struct BluetoothDeviceInfo {
     pub connected: bool,
     /// Headphones or speakers: Traywise can connect and disconnect it.
     pub audio: bool,
+    /// Its charge in percent, for a connected device that tells Windows.
+    pub battery: Option<u8>,
 }
 
 /// Sent when the panel opens and after each change.
@@ -119,13 +121,37 @@ fn devices() -> Result<Vec<BluetoothDeviceInfo>> {
                     name: info.Name()?.to_string(),
                     connected,
                     audio: audio.iter().any(|(c, _)| *c == container),
+                    battery: None,
                     id,
                 }),
             }
         }
     }
+    // Only for connected ones: Windows keeps the last known charge of the others.
+    for d in devices.iter_mut().filter(|d| d.connected) {
+        d.battery = battery(&d.id).unwrap_or_else(|e| {
+            eprintln!("bluetooth: couldn't read a battery: {e}");
+            None
+        });
+    }
     devices.sort_by_key(|d| !d.connected);
     Ok(devices)
+}
+
+/// A device's charge, as Windows' own Bluetooth settings show it. Microsoft doesn't document this property
+/// (the key is DEVPKEY_Bluetooth_Battery in others' code), so no answer just means no percentage.
+const BATTERY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+
+/// One physical device is several entries to Windows; any of them may have the charge.
+fn battery(container: &str) -> Result<Option<u8>> {
+    let parts = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
+        &HSTRING::from(format!("System.Devices.ContainerId:=\"{{{container}}}\"")),
+        &IIterable::<HSTRING>::from(vec![HSTRING::from(BATTERY)]),
+        DeviceInformationKind::Device,
+    )?
+    .join()?;
+    let charge = |d: DeviceInformation| d.Properties()?.Lookup(&HSTRING::from(BATTERY))?.cast::<IReference<u8>>()?.Value();
+    Ok(parts.into_iter().find_map(|d| charge(d).ok()).filter(|c| *c <= 100))
 }
 
 /// Every audio endpoint (connected or not) with the device it belongs to.
@@ -203,7 +229,7 @@ pub async fn bluetooth_connect(app: AppHandle, id: String, connect: bool) -> std
         let result = match connect_audio(&id, connect) {
             Ok(true) => Ok(()),
             Ok(false) => Err("Windows didn't take the request; try Bluetooth settings".into()),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(refused("bluetooth", e)),
         };
         // The driver answers at once but connecting takes a moment: report what Windows says then.
         std::thread::sleep(std::time::Duration::from_secs(2));
@@ -220,6 +246,10 @@ mod tests {
     #[test]
     #[ignore]
     fn bluetooth_live() {
-        println!("{:#?}", super::read());
+        let state = super::read();
+        println!("{state:#?}");
+        for d in &state.devices {
+            println!("last known charge: {:?}", super::battery(&d.id));
+        }
     }
 }

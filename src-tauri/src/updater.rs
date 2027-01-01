@@ -1,8 +1,9 @@
 //! Update checks against the latest GitHub release (the endpoint and public key are in tauri.conf.json).
 //! Checks at startup, then when the panel closes if a day has passed: no timers, nothing while idle.
-//! Nothing installs without the user clicking Install.
+//! Settings has a button to check at once. Nothing installs without the user clicking Install.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, State};
@@ -12,9 +13,13 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::modules::focus;
 use crate::settings::SettingsState;
+use crate::shell::{panel, tray};
 
 const INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// How long GitHub may stay silent.
+const STALLED: Duration = Duration::from_secs(20);
 
 #[derive(Default)]
 pub struct UpdateState {
@@ -45,23 +50,41 @@ pub fn check(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let update = match app.updater() {
-            Ok(updater) => updater.check().await,
-            Err(e) => Err(e),
-        };
-        match update {
-            Ok(Some(update)) => {
-                let _ = UpdateAvailable(update.version.clone()).emit(&app);
-                *app.state::<UpdateState>().found.lock().unwrap() = Some(update);
-            }
-            Ok(None) => {}
-            Err(e) => {
-                eprintln!("update check failed: {e}");
-                // Offline, say: retry the next time the panel closes instead of a day later.
-                *app.state::<UpdateState>().last_check.lock().unwrap() = None;
-            }
+        if let Err(e) = look(&app).await {
+            eprintln!("update check failed: {e}");
+            // Offline, say: retry the next time the panel closes instead of a day later.
+            *app.state::<UpdateState>().last_check.lock().unwrap() = None;
         }
     });
+}
+
+/// Asks GitHub for the latest version, keeps it if it's newer (and tells the UI), and returns it.
+async fn look(app: &AppHandle) -> tauri_plugin_updater::Result<Option<String>> {
+    // Starting the installer ends the process at once, so what has to happen on exit happens here.
+    let leaving = app.clone();
+    // Without these a connection that stalls would leave "Looking…" or the download hanging for good.
+    let updater = app.updater_builder().configure_client(|c| c.connect_timeout(STALLED).read_timeout(STALLED)).on_before_exit(move || {
+        focus::leaving(&leaving);
+        leaving.cleanup_before_exit(); // what the plugin does when no hook is set
+    });
+    let Some(update) = updater.build()?.check().await? else { return Ok(None) };
+    let version = update.version.clone();
+    *app.state::<UpdateState>().found.lock().unwrap() = Some(update);
+    let _ = UpdateAvailable(version.clone()).emit(app);
+    Ok(Some(version))
+}
+
+/// The Check now button in Settings: looks at once, whenever the last check was and even with the daily
+/// check switched off. Returns the newer version, or None when this is the latest.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
+    let found = look(&app).await.map_err(|e| {
+        eprintln!("update check failed: {e}");
+        "Couldn't reach GitHub"
+    })?;
+    *app.state::<UpdateState>().last_check.lock().unwrap() = Some(Instant::now());
+    Ok(found)
 }
 
 /// The version of an update that's been found, if any.
@@ -93,6 +116,9 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
     let (mut got, mut last) = (0u64, 0u8);
     let _ = UpdateProgress(0).emit(&app);
     let done = app.clone();
+    let stayed = app.clone();
+    let downloaded = Arc::new(AtomicBool::new(false));
+    let finished = downloaded.clone();
     update
         .download_and_install(
             move |chunk, total| {
@@ -104,9 +130,29 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>) -> Re
                 }
             },
             move || {
+                finished.store(true, Ordering::Relaxed);
                 let _ = UpdateProgress(100).emit(&done);
             },
         )
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            focus::stayed(&stayed);
+            // If it got as far as starting the installer, the tray icon and the panel are gone: bring them back,
+            // so the error is seen.
+            let app = stayed.clone();
+            let _ = stayed.run_on_main_thread(move || {
+                if app.tray_by_id(tray::ID).is_none() {
+                    if let Err(e) = tray::create(&app) {
+                        eprintln!("tray: couldn't bring the icon back: {e}");
+                    }
+                    panel::open(&app);
+                }
+            });
+            eprintln!("update failed: {e}");
+            if downloaded.load(Ordering::Relaxed) {
+                "Windows couldn't start the installer. You can get the update from GitHub instead.".into()
+            } else {
+                "Couldn't download the update. Check your connection and try again.".into()
+            }
+        })
 }

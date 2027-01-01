@@ -3,12 +3,12 @@
 //!
 //! No thread of its own. While the module is on, Windows calls back (on its own threads) when the
 //! power mode or Energy saver changes, the PC is plugged in or unplugged, or the battery level moves
-//! by a percent; each callback reads the state again and sends it to the UI.
+//! by a percent; each callback reads the state again and sends it to the UI. Not every PC reports
+//! Energy saver being switched by hand, so the state is also read each time the panel opens.
 
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
@@ -17,16 +17,16 @@ use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, EFFECTIVE_POWER_MODE, EFFECTIVE_POWER_MODE_V2, EffectivePowerModeBatterySaver, HPOWERNOTIFY,
-    PowerGetActiveScheme, PowerReadDCValueIndex, PowerRegisterForEffectivePowerModeNotifications, PowerSettingRegisterNotification,
+    PowerGetActiveScheme, PowerReadDCValueIndex, PowerRegisterForEffectivePowerModeNotifications, PowerRegisterSuspendResumeNotification, PowerSettingRegisterNotification,
     PowerSettingUnregisterNotification, PowerUnregisterFromEffectivePowerModeNotifications,
 };
 use windows::Win32::System::SystemServices::{
     GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ENERGY_SAVER_BATTERY_THRESHOLD, GUID_ENERGY_SAVER_SUBGROUP,
 };
-use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_CALLBACK;
+use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC};
 use windows::core::{GUID, w};
 
-use crate::module::{Module, ModuleId};
+use crate::module::{Module, ModuleId, refused};
 use crate::modules::system_monitor::{Battery, battery};
 
 /// The three choices in Settings › Power & battery › Power mode.
@@ -92,15 +92,25 @@ fn read() -> PowerState {
         };
         (read == 0).then_some(percent.min(100) as u8)
     });
-    PowerState { mode: plan.and_then(mode), energy_saver: energy_saver_from(battery.as_ref(), at), battery, energy_saver_at: at }
+    let energy_saver = energy_saver_state().unwrap_or_else(|| saver_on(switched_on(), battery.as_ref(), at));
+    PowerState { mode: plan.and_then(mode), energy_saver, battery, energy_saver_at: at }
 }
 
-/// What Windows itself says the power mode is: Energy saver shows up as a mode of its own, and that is
-/// the real state (the guesses below can't tell "switched off by hand" from "turns on by itself on
-/// battery"). 0: not heard yet, 1: Energy saver off, 2: on.
+/// What Windows itself says the power mode is: Energy saver can show up as a mode of its own, and
+/// then it's the real state (the guess below can't tell "switched off by hand" from "turns on by
+/// itself on battery"). 0: not heard yet, 1: some other mode (`energy_saver_state` checks the switch
+/// too), 2: Energy saver on.
 static SAVER: AtomicU8 = AtomicU8::new(0);
 
+/// Whether Energy saver was on when the app started, from Windows' first answer.
+static AT_START: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+pub fn saver_at_start() -> bool {
+    AT_START.get() == Some(&true)
+}
+
 unsafe extern "system" fn on_effective_mode(mode: EFFECTIVE_POWER_MODE, _: *const c_void) {
+    AT_START.get_or_init(|| mode == EffectivePowerModeBatterySaver || switched_on());
     SAVER.store(if mode == EffectivePowerModeBatterySaver { 2 } else { 1 }, Ordering::Relaxed);
 }
 
@@ -109,15 +119,28 @@ unsafe extern "system" fn on_effective_mode(mode: EFFECTIVE_POWER_MODE, _: *cons
 pub fn watch_energy_saver() {
     let mut handle = ptr::null_mut();
     // shortcut: never unregistered; it lives as long as the app does.
-    let registered = unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_effective_mode), None, &mut handle) };
-    if registered.is_ok() {
-        for _ in 0..150 {
-            if SAVER.load(Ordering::Relaxed) != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+    let _ = unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_effective_mode), None, &mut handle) };
+}
+
+/// Tells Focus and Keep awake when the PC wakes up, for as long as the app runs. Costs nothing meanwhile.
+pub fn watch_wake(app: &AppHandle) {
+    // shortcut: never unregistered; it lives as long as the app does, and so do these two.
+    let app = Box::leak(Box::new(app.clone()));
+    let params = Box::leak(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS { Callback: Some(on_wake), Context: app as *mut AppHandle as *mut c_void }));
+    let recipient = HANDLE(params as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS as *mut c_void);
+    let mut handle = ptr::null_mut();
+    if let Err(e) = unsafe { PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, recipient, &mut handle) }.ok() {
+        eprintln!("power: won't notice the PC waking up: {e}");
     }
+}
+
+unsafe extern "system" fn on_wake(context: *const c_void, event: u32, _: *const c_void) -> u32 {
+    if event == PBT_APMRESUMEAUTOMATIC {
+        let app = unsafe { &*(context as *const AppHandle) };
+        super::focus::woke(app);
+        super::keep_awake::woke(app);
+    }
+    0
 }
 
 /// What Windows itself last said about Energy saver, or None before it has said anything. The Glass
@@ -130,14 +153,6 @@ pub fn energy_saver_state() -> Option<bool> {
         1 => Some(switched_on()),
         2 => Some(true),
         _ => None,
-    }
-}
-
-fn energy_saver_from(battery: Option<&Battery>, at: Option<u8>) -> bool {
-    match SAVER.load(Ordering::Relaxed) {
-        1 => false,
-        2 => true,
-        _ => saver_on(switched_on(), battery, at),
     }
 }
 
@@ -182,7 +197,13 @@ fn switched_on() -> bool {
     status.is_ok() && value == 1
 }
 
+/// Only sent while the panel is open: opening reads it all again.
+static VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn publish(app: &AppHandle) {
+    if !VISIBLE.load(Ordering::Relaxed) {
+        return;
+    }
     let _ = PowerChanged(read()).emit(app);
 }
 
@@ -211,6 +232,14 @@ impl Module for Power {
     fn stop(&mut self) {
         self.events = None; // dropping unregisters
         println!("power stopped");
+    }
+
+    fn panel_visible(&mut self, visible: bool) {
+        VISIBLE.store(visible, Ordering::Relaxed);
+        if visible {
+            // Fine on the UI thread: a few quick local reads, nothing that makes Windows wait.
+            publish(&self.app);
+        }
     }
 }
 
@@ -244,7 +273,7 @@ impl Events {
                 Err(e) => eprintln!("power: won't notice battery changes: {e}"),
             }
         }
-        // Also covers Energy saver, which Windows reports as a power mode of its own.
+        // Also covers Energy saver on the PCs where Windows reports it as a power mode of its own.
         let registered =
             unsafe { PowerRegisterForEffectivePowerModeNotifications(EFFECTIVE_POWER_MODE_V2, Some(on_mode), Some(context), &mut events.mode) };
         if let Err(e) = registered {
@@ -290,7 +319,7 @@ pub fn power_set_mode(app: AppHandle, mode: PowerMode) -> Result<(), String> {
             publish(&app);
             Ok(())
         }
-        e => Err(format!("Windows didn't change the power mode (error {e})")),
+        e => Err(refused("power mode", e)),
     }
 }
 

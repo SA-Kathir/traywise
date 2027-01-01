@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { commands, events, type MediaAction, type MediaSession } from "../../bindings";
 import { Num, Tile } from "../../shell/Tile";
 import { useLive } from "../../shell/useLive";
@@ -29,23 +29,15 @@ const REPEAT_ONE = String.fromCodePoint(0xe8ed);
 const useNowPlaying = () => useLive(commands.nowPlayingState, events.nowPlayingChanged);
 const control = (s: MediaSession, action: MediaAction) => commands.nowPlayingControl(s.key, action);
 
-/** Home tile: what Windows' current app is playing. 1×1 is play/pause; 2×1 adds the progress; 2×2
+/** Home tile: what Windows' current app is playing. 2×1 is play/pause and the progress; 2×2
  *  the artwork, skip and time; 4×2 large artwork and every control. */
 export function Tiles({ size, open }: TileProps) {
   const state = useNowPlaying();
   if (!state) return null;
   const s = state.sessions.find((x) => x.key === state.current) ?? state.sessions[0];
-  if (!s || size === "1x1")
+  if (!s)
     return (
-      <Tile
-        size={size}
-        icon={s?.playing ? PAUSE : s ? PLAY : nowPlaying.icon}
-        label={s ? s.title || s.app : "Now playing"}
-        detail={!s ? "Nothing playing" : s.playing ? "Playing" : "Paused"}
-        on={s?.playing}
-        onToggle={s?.can.playPause ? () => control(s, "playPause") : undefined}
-        onOpen={open}
-      />
+      <Tile size={size} icon={nowPlaying.icon} label="Now playing" detail="Not playing" onOpen={open} />
     );
   return (
     <div className={`tile media size-${size}`}>
@@ -179,7 +171,17 @@ function Progress({ s, times }: { s: MediaSession; times?: boolean }) {
   const at = usePosition(s);
   // While dragging, and after letting go until the app reports its new position, show where it was dropped.
   const [dragged, setDragged] = useState<number | null>(null);
-  useEffect(() => setDragged(null), [s.updatedAt]);
+  const held = useRef(false);
+  useEffect(() => {
+    if (!held.current) setDragged(null);
+  }, [s.updatedAt]);
+  const drop = () => {
+    held.current = false;
+    if (dragged === null) return;
+    control(s, { seek: dragged });
+    // An app that ignores it never reports a new position.
+    setTimeout(() => held.current || setDragged(null), 2000);
+  };
   if (s.durationMs <= 0) return null;
   const shown = dragged ?? at;
   return (
@@ -194,7 +196,9 @@ function Progress({ s, times }: { s: MediaSession; times?: boolean }) {
         style={{ "--fill": `${(shown / s.durationMs) * 100}%` } as CSSProperties}
         aria-label="Position"
         onChange={(e) => setDragged(Number(e.target.value))}
-        onPointerUp={() => dragged !== null && control(s, { seek: dragged })}
+        onPointerDown={() => (held.current = true)}
+        onPointerUp={drop}
+        onPointerCancel={() => ((held.current = false), setDragged(null))}
         onKeyUp={() => dragged !== null && control(s, { seek: dragged })}
       />
       {times && (

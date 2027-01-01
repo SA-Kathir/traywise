@@ -23,9 +23,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::Shell::{QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClassNameW, GetForegroundWindow, GetMessageW, IDC_ARROW, KillTimer, SetTimer, WM_TIMER, LWA_ALPHA, LoadCursorW, MSG,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowRect, IDC_ARROW, KillTimer, SetTimer, WM_TIMER, LWA_ALPHA, LoadCursorW, MSG,
     PostThreadMessageW, RegisterClassW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER, SetLayeredWindowAttributes,
-    SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW, WM_APP, WM_DISPLAYCHANGE, WM_QUIT, WM_MOUSEMOVE, WNDCLASSW,
+    SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE, WM_QUIT, WM_MOUSEMOVE, WNDCLASSW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, w};
@@ -265,9 +265,10 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 LRESULT(0)
             }
             WM_TIMER if wparam.0 == WARM_TIMER => {
-                // Resting here: the panel is likely to open, so start getting its data ready.
+                // Resting here: the panel is likely to open, so start getting its data ready. Not when
+                // WM_MOUSEHOVER would refuse to open it: a game would pay for a panel that never comes.
                 let _ = KillTimer(Some(hwnd), WARM_TIMER);
-                if let Some(app) = APP.get() {
+                if !button_held() && !fullscreen() && let Some(app) = APP.get() {
                     WARMED.set(true);
                     super::panel::warm_up(app, true);
                 }
@@ -281,8 +282,9 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 }
                 LRESULT(0)
             }
-            // The mouse left: back to the resting handle.
-            WM_MOUSELEAVE => {
+            // The mouse left: back to the resting handle. The same when the strip is removed under the mouse
+            // (Windows reports no leave then), or the modules would go on thinking the panel is open.
+            WM_MOUSELEAVE | WM_DESTROY => {
                 let _ = KillTimer(Some(hwnd), ANIMATION_TIMER);
                 // (Does nothing if the panel did open.)
                 let _ = KillTimer(Some(hwnd), WARM_TIMER);
@@ -339,9 +341,20 @@ fn button_held() -> bool {
 /// A fullscreen game or video, or presentation mode: stay out of the way. (Not the desktop itself:
 /// with nothing else open, Windows answers "busy" because the desktop covers the whole screen.)
 fn fullscreen() -> bool {
-    !desktop_in_front()
-        && unsafe { SHQueryUserNotificationState() }
-            .is_ok_and(|s| s == QUNS_BUSY || s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
+    match unsafe { SHQueryUserNotificationState() } {
+        Ok(QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE) => true,
+        // Windows also says "busy" for a see-through sheet over the whole screen (a screen dimmer's, say),
+        // whatever is in use under it: only the window in front counts.
+        Ok(QUNS_BUSY) => !desktop_in_front() && front_fills_screen(),
+        _ => false,
+    }
+}
+
+/// The window in front is exactly as big as its monitor. (A maximised one hangs a little over the edges.)
+fn front_fills_screen() -> bool {
+    let front = unsafe { GetForegroundWindow() };
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(front, &mut r) }.is_ok() && r == monitor_of(front)
 }
 
 /// The desktop is the window in front (nothing else is open, or it was just clicked).
@@ -362,11 +375,11 @@ fn monitors() -> Vec<RECT> {
     list
 }
 
-/// The whole area of the monitor a strip is on.
-fn monitor_of(strip: HWND) -> RECT {
+/// The whole area of the monitor a window is on.
+fn monitor_of(window: HWND) -> RECT {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     unsafe {
-        let _ = GetMonitorInfoW(MonitorFromWindow(strip, MONITOR_DEFAULTTONEAREST), &mut info);
+        let _ = GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut info);
     }
     info.rcMonitor
 }

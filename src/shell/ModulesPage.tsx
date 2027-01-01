@@ -52,14 +52,13 @@ export function ModulesPage(props: { settings: Settings; onChange: (next: Settin
         <Group key={c}>
           <h2>{categories[c].name}</h2>
           {MODULE_IDS.filter((id) => modules[id].category === c).map((id) => (
-            <label key={id} className="setting module">
+            <label key={id} className="setting module" title={`While the panel is closed: ${modules[id].idle}`}>
               <span className="module-icon" aria-hidden>
                 {modules[id].icon}
               </span>
               <span className="setting-text">
                 <span className="setting-label">{modules[id].name}</span>
                 <span className="setting-desc">{modules[id].description}</span>
-                <span className="module-idle">Idle: {modules[id].idle}</span>
               </span>
               <input type="checkbox" checked={on.includes(id)} onChange={(e) => toggle(id, e.target.checked)} />
             </label>

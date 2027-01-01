@@ -52,8 +52,7 @@ function day(date: Date, format: keyof typeof DATE | "short", zone?: string) {
 
 /** "21:40", or "9:40" with a small "PM": the digits in dot type. `stacked`: the hours over the minutes. */
 function Time({ date, zone, stacked }: { date: Date; zone?: string; stacked?: boolean }) {
-  const { digits, period } = time(date, zone);
-  const [hours, minutes] = digits.split(":");
+  const { digits, hours, minutes, period } = time(date, zone);
   const end = period && <span className="clock-period">{period}</span>;
   return stacked ? (
     <span className="clock-time stacked">
@@ -158,13 +157,13 @@ function Zone({ date, zone, full }: { date: Date; zone: string; full?: boolean }
 }
 
 /** This PC's place, named like the second zone's, so two times on one tile never read as one. */
-const HERE = city(Intl.DateTimeFormat().resolvedOptions().timeZone);
+const here = () => city(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 function Label({ zone, extra }: { zone?: string; extra?: string }) {
   return (
     <span className="clock-label">
       <span className="clock-over">
-        {zone ? place(zone) : HERE}
+        {zone ? place(zone) : here()}
         {extra && ` · ${extra}`}
       </span>
     </span>
@@ -257,7 +256,7 @@ function digital(now: Date, size: TileProps["size"], zoned: boolean) {
       <span className="clock-here">
         <span className="clock-over">{day(now, "long")}</span>
         <Time date={now} />
-        <span className="clock-over dim">{HERE}</span>
+        <span className="clock-over dim">{here()}</span>
       </span>
     );
   // 4×1 with a zone: room for the place only.

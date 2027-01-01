@@ -26,10 +26,17 @@ export const commands = {
 	 */
 	hidePanel: () => __TAURI_INVOKE<boolean>("hide_panel"),
 	/**
-	 *  The clear variant has no blur behind the panel, only under its tiles: the page says where they are
-	 *  (and again whenever they move), an empty list removes it all.
+	 *  Every tile, card and bar of the Glass look is a piece of glass of its own: the page says where they are
+	 *  (and again whenever they move), an empty list removes them.
 	 */
 	glassShapes: (shapes: ShapeRect[]) => __TAURI_INVOKE<void>("glass_shapes", { shapes }),
+	/**  Whether the open/close shortcut works. False when another app had it already when Traywise started. */
+	panelShortcutWorks: () => __TAURI_INVOKE<boolean>("panel_shortcut_works"),
+	/**  The UI asks for this on the very first start, once setup is drawn. */
+	openPanel: () => __TAURI_INVOKE<void>("open_panel"),
+	powerAction: (action: PowerAction) => typedError<null, string>(__TAURI_INVOKE("power_action", { action })),
+	/**  Whether this PC sleeps by itself when its screen turns off (Modern Standby): Sleep and Screen off are one there. */
+	powerScreenOffSleeps: () => __TAURI_INVOKE<boolean>("power_screen_off_sleeps"),
 	getSettings: () => __TAURI_INVOKE<Settings>("get_settings"),
 	/**  Saves the settings, then starts or stops modules to match. */
 	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),
@@ -38,6 +45,11 @@ export const commands = {
 	setAutostart: (enabled: boolean) => typedError<null, string>(__TAURI_INVOKE("set_autostart", { enabled })),
 	/**  The version of an update that's been found, if any. */
 	updateAvailable: () => __TAURI_INVOKE<string | null>("update_available"),
+	/**
+	 *  The Check now button in Settings: looks at once, whenever the last check was and even with the daily
+	 *  check switched off. Returns the newer version, or None when this is the latest.
+	 */
+	updateCheck: () => typedError<string | null, string>(__TAURI_INVOKE("update_check")),
 	/**
 	 *  Downloads the new version (reporting progress), then runs its installer silently. On success Traywise
 	 *  exits and the installer starts the new version.
@@ -87,6 +99,8 @@ export const commands = {
 	displaysSetRefresh: (id: string, hz: number) => typedError<null, string>(__TAURI_INVOKE("displays_set_refresh", { id, hz })),
 	displaysSetProject: (project: Project) => typedError<null, string>(__TAURI_INVOKE("displays_set_project", { project })),
 	quickTogglesState: () => __TAURI_INVOKE<QuickTogglesState>("quick_toggles_state"),
+	/**  Reads airplane mode and the hotspot, for a tile that has just appeared. The answer comes as an event. */
+	quickTogglesConnectivity: () => __TAURI_INVOKE<void>("quick_toggles_connectivity"),
 	/**  Switches apps and Windows itself between dark and light, like Settings > Personalization > Colors. */
 	quickTogglesSetDark: (dark: boolean) => typedError<null, string>(__TAURI_INVOKE("quick_toggles_set_dark", { dark })),
 	quickTogglesSetDesktopIcons: (show: boolean) => typedError<null, string>(__TAURI_INVOKE("quick_toggles_set_desktop_icons", { show })),
@@ -201,6 +215,8 @@ export type BluetoothDeviceInfo = {
 	connected: boolean,
 	/**  Headphones or speakers: Traywise can connect and disconnect it. */
 	audio: boolean,
+	/**  Its charge in percent, for a connected device that tells Windows. */
+	battery: number | null,
 };
 
 export type BluetoothState = {
@@ -306,6 +322,13 @@ export type FocusStyle =
 /**  An hourglass of dots. */
 "hourglass";
 
+/**  Where the Glass look shows your wallpaper. */
+export type GlassWallpaper = 
+/**  In the tiles, while what is behind the panel is plain (an empty window has nothing to bend). */
+"tiles" | 
+/**  Always, as a tray behind the tiles. */
+"tray" | "off";
+
 /**  Sent to the UI whenever the state changes. */
 export type KeepAwakeChanged = KeepAwakeState;
 
@@ -319,11 +342,13 @@ export type KeepAwakeState = {
 	 *  `whileExternalDisplay` mode with no external screen.
 	 */
 	active: boolean,
+	/**  Paused because the battery is low (a setting), until the PC is plugged in or charged. */
+	batteryLow: boolean,
 	/**  Timed mode only: when it turns off, in milliseconds since 1970 (like JavaScript's `Date.now()`). */
 	endsAt: number | null,
 	/**
 	 *  A Modern Standby PC: Windows goes to standby when the screen turns off, whatever apps ask,
-	 *  so only keeping the display on keeps it awake.
+	 *  so keeping it awake always keeps the display on too.
 	 */
 	screenOffSleeps: boolean,
 	/**  The external screens found, by name: what Docked mode goes by. */
@@ -407,7 +432,7 @@ export type Mode = "off" |
 "whileExternalDisplay";
 
 /**  Every built-in module. The UI has a matching entry for each one in `src/modules/index.ts`. */
-export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus";
+export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus" | "shortcuts";
 
 /**  Sent to the UI whenever the state changes while the panel is open, and when it opens. */
 export type NowPlayingChanged = NowPlayingState;
@@ -418,6 +443,13 @@ export type NowPlayingState = {
 	/**  The session Windows considers current (the one its own media card shows): what the tiles show. */
 	current: string | null,
 };
+
+/**  What Audio devices does when your headphones disconnect and the sound moves to the speakers. */
+export type OnDisconnect = "nothing" | 
+/**  Lowers the speakers to a quiet level if they're louder. */
+"quiet" | 
+/**  Pauses whatever is playing. */
+"pause";
 
 /**  Sent to the UI each time the panel opens. */
 export type PanelShown = {
@@ -447,6 +479,8 @@ export type Point = {
 	download: number,
 	upload: number,
 };
+
+export type PowerAction = "lock" | "sleep" | "screenOff" | "signOut" | "restart" | "shutDown";
 
 /**  Sent whenever Windows reports a change while the module is on. */
 export type PowerChanged = PowerState;
@@ -516,20 +550,26 @@ export type Settings = {
 	/**  Dot: the accent colour. */
 	accent: Accent,
 	/**  Glass: the accent colour (its own choice, so Dot's default red doesn't leak in; blue by default). */
-	glassAccent?: Accent,
+	glassAccent: Accent,
 	/**  Glass: no blur behind the panel; only the tiles, the header and the tab bar are glass, floating over the desktop. */
-	glassClear?: boolean,
+	glassClear: boolean,
 	/**  Glass: Vivid (accent rims, tinted lit tiles, shadows) instead of the default Soft. */
-	glassVivid?: boolean,
+	glassVivid: boolean,
+	/**  Glass: where it shows your wallpaper, whatever window is behind the panel. */
+	glassWallpaper: GlassWallpaper,
+	/**  A line under each page's title with what matters there now. */
+	titleLine: boolean,
 	/**  Dot: a plain gradient behind the tiles instead of the dot grid. */
 	plainBackground: boolean,
 	/**  Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M". */
 	micShortcut: string,
 	/**
-	 *  Audio devices: when the output you were using is unplugged or disconnects and Windows falls back to
-	 *  another (headphones out, speakers on), lower that one's volume to a quiet level if it's louder.
+	 *  Audio devices: what to do when the output you were using is unplugged or disconnects and Windows falls
+	 *  back to another (headphones out, speakers on).
 	 */
-	lowerVolumeOnUnplug: boolean,
+	onDisconnect: OnDisconnect,
+	/**  Keep awake: let the PC sleep while it's on battery with little left. */
+	keepAwakeLowBattery: boolean,
 	/**  Global shortcut that opens or closes the panel, like "Ctrl+Alt+T". */
 	panelShortcut: string,
 	/**  Whether Traywise asks GitHub for a newer version (at startup and about once a day). */
@@ -583,9 +623,9 @@ export type SettingsPage =
 /**  Bluetooth & devices, to pair a new device. */
 "bluetooth" | 
 /**  Power & battery › Energy saver, which apps can read but not switch. */
-"energySaver";
+"energySaver" | "nightLight" | "update" | "apps" | "startupApps" | "defaultApps" | "storage" | "display" | "mouse" | "printers" | "vpn" | "personalise" | "about";
 
-/**  A piece of the clear variant in the page's pixels: a tile, the header or the tab bar. */
+/**  A piece of glass in the page's pixels: a tile, a card or a bar. */
 export type ShapeRect = {
 	x: number | null,
 	y: number | null,
@@ -593,6 +633,12 @@ export type ShapeRect = {
 	height: number | null,
 	radius: number | null,
 	opacity: number | null,
+	/**  How much is scrolled out of sight at the left, top, right and bottom. */
+	cut: [(number | null), (number | null), (number | null), (number | null)],
+	/**  How far a press has lifted it, 0 to 1. */
+	lift: number | null,
+	/**  Not a piece of glass but the tray behind them all. */
+	tray: boolean,
 };
 
 export type ShortcutStatus = {

@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::module::{Module, ModuleId};
-use crate::settings::Settings;
+use crate::settings::{OnDisconnect, Settings};
 
 /// Everything the panel shows.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, specta::Type)]
@@ -59,8 +59,8 @@ enum Msg {
     MuteMics(bool),
     ToggleMics,
     Shortcut(ShortcutStatus),
-    /// The "lower the volume when headphones disconnect" setting.
-    LowerOnUnplug(bool),
+    /// The "when headphones disconnect" setting.
+    OnDisconnect(OnDisconnect),
     /// Something changed in Windows: re-read and publish.
     Refresh,
     Stop,
@@ -126,7 +126,7 @@ impl Module for AudioDevices {
     }
 
     fn apply_settings(&mut self, settings: &Settings) {
-        let _ = send(&self.app.state::<Shared>(), Msg::LowerOnUnplug(settings.lower_volume_on_unplug));
+        let _ = send(&self.app.state::<Shared>(), Msg::OnDisconnect(settings.on_disconnect));
         let keys = &settings.mic_shortcut;
         if self.shortcut.as_ref() == Some(keys) {
             return;
@@ -134,7 +134,7 @@ impl Module for AudioDevices {
         self.unregister_shortcut();
         let registered = self.app.global_shortcut().on_shortcut(keys.as_str(), |app, _, event| {
             if event.state == ShortcutState::Pressed {
-                let _ = send(&app.state::<Shared>(), Msg::ToggleMics);
+                toggle_mics(app);
             }
         });
         let error = registered.err().map(|e| e.to_string());
@@ -148,6 +148,11 @@ impl Module for AudioDevices {
 fn send(shared: &Shared, msg: Msg) -> Result<(), String> {
     let tx = shared.tx.lock().unwrap();
     tx.as_ref().ok_or("audio devices is off")?.send(msg).map_err(|e| e.to_string())
+}
+
+/// Mutes every microphone, or unmutes them, like the shortcut. Does nothing while the module is off.
+pub fn toggle_mics(app: &AppHandle) {
+    let _ = send(&app.state::<Shared>(), Msg::ToggleMics);
 }
 
 /// The latest snapshot. Empty while the module is off.
