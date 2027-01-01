@@ -67,7 +67,7 @@ export default function Tiles({ kind, size }: TileProps) {
       size={size}
       icon={LOCK}
       label="Lock"
-      detail={size === "1x1" ? "Lock" : "This PC"}
+      detail="Lock"
       onToggle={() => report("Lock", commands.quickTogglesLock())}
     />
   );

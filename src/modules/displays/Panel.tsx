@@ -176,8 +176,6 @@ function RefreshTile({ displays, size, open }: { displays: Display[]; size: Tile
 function ProjectTile({ project, size, open }: { project: Project | null; size: TileProps["size"]; open: () => void }) {
   const current = PROJECTS.find((p) => p.project === project);
   const shown = current ?? PROJECTS[0];
-  if (size === "1x1")
-    return <Tile size={size} icon={shown.icon} label="Project" detail={current ? current.name : "1 screen"} onOpen={open} />;
   if (size === "2x1") {
     // Shows the current mode (the dots) and opens the page, where the choices are.
     return (

@@ -34,6 +34,9 @@ export const commands = {
 	panelShortcutWorks: () => __TAURI_INVOKE<boolean>("panel_shortcut_works"),
 	/**  The UI asks for this on the very first start, once setup is drawn. */
 	openPanel: () => __TAURI_INVOKE<void>("open_panel"),
+	powerAction: (action: PowerAction) => typedError<null, string>(__TAURI_INVOKE("power_action", { action })),
+	/**  Whether this PC sleeps by itself when its screen turns off (Modern Standby): Sleep and Screen off are one there. */
+	powerScreenOffSleeps: () => __TAURI_INVOKE<boolean>("power_screen_off_sleeps"),
 	getSettings: () => __TAURI_INVOKE<Settings>("get_settings"),
 	/**  Saves the settings, then starts or stops modules to match. */
 	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),
@@ -212,6 +215,8 @@ export type BluetoothDeviceInfo = {
 	connected: boolean,
 	/**  Headphones or speakers: Traywise can connect and disconnect it. */
 	audio: boolean,
+	/**  Its charge in percent, for a connected device that tells Windows. */
+	battery: number | null,
 };
 
 export type BluetoothState = {
@@ -427,7 +432,7 @@ export type Mode = "off" |
 "whileExternalDisplay";
 
 /**  Every built-in module. The UI has a matching entry for each one in `src/modules/index.ts`. */
-export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus";
+export type ModuleId = "volume-mixer" | "keep-awake" | "audio-devices" | "system-monitor" | "quick-toggles" | "now-playing" | "wifi" | "bluetooth" | "power" | "displays" | "clock" | "focus" | "shortcuts";
 
 /**  Sent to the UI whenever the state changes while the panel is open, and when it opens. */
 export type NowPlayingChanged = NowPlayingState;
@@ -438,6 +443,13 @@ export type NowPlayingState = {
 	/**  The session Windows considers current (the one its own media card shows): what the tiles show. */
 	current: string | null,
 };
+
+/**  What Audio devices does when your headphones disconnect and the sound moves to the speakers. */
+export type OnDisconnect = "nothing" | 
+/**  Lowers the speakers to a quiet level if they're louder. */
+"quiet" | 
+/**  Pauses whatever is playing. */
+"pause";
 
 /**  Sent to the UI each time the panel opens. */
 export type PanelShown = {
@@ -467,6 +479,8 @@ export type Point = {
 	download: number,
 	upload: number,
 };
+
+export type PowerAction = "lock" | "sleep" | "screenOff" | "signOut" | "restart" | "shutDown";
 
 /**  Sent whenever Windows reports a change while the module is on. */
 export type PowerChanged = PowerState;
@@ -550,10 +564,10 @@ export type Settings = {
 	/**  Global shortcut that mutes or unmutes every microphone (Audio devices), like "Ctrl+Alt+M". */
 	micShortcut: string,
 	/**
-	 *  Audio devices: when the output you were using is unplugged or disconnects and Windows falls back to
-	 *  another (headphones out, speakers on), lower that one's volume to a quiet level if it's louder.
+	 *  Audio devices: what to do when the output you were using is unplugged or disconnects and Windows falls
+	 *  back to another (headphones out, speakers on).
 	 */
-	lowerVolumeOnUnplug: boolean,
+	onDisconnect: OnDisconnect,
 	/**  Keep awake: let the PC sleep while it's on battery with little left. */
 	keepAwakeLowBattery: boolean,
 	/**  Global shortcut that opens or closes the panel, like "Ctrl+Alt+T". */
@@ -609,7 +623,7 @@ export type SettingsPage =
 /**  Bluetooth & devices, to pair a new device. */
 "bluetooth" | 
 /**  Power & battery › Energy saver, which apps can read but not switch. */
-"energySaver";
+"energySaver" | "nightLight" | "update" | "apps" | "startupApps" | "defaultApps" | "storage" | "display" | "mouse" | "printers" | "vpn" | "personalise" | "about";
 
 /**  A piece of glass in the page's pixels: a tile, a card or a bar. */
 export type ShapeRect = {

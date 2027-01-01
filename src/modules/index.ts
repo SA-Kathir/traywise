@@ -9,6 +9,7 @@ import keepAwake from "./keep-awake";
 import nowPlaying from "./now-playing";
 import power from "./power";
 import quickToggles from "./quick-toggles";
+import shortcuts from "./shortcuts";
 import systemMonitor from "./system-monitor";
 import volumeMixer from "./volume-mixer";
 import wifi from "./wifi";
@@ -36,8 +37,8 @@ export type TileProps = {
 
 /** A tile a module offers. `group` marks a variant of another tile (that tile's kind): the Add
  *  tiles gallery shows a tile and its variants together. `notes` say, in a few words, what each size
- *  is: they caption the gallery. */
-export type TileInfo = { name: string; sizes: Size[]; group?: string; notes?: Partial<Record<Size, string>> };
+ *  is: they caption the gallery. `icon` is for the dropdown of a tile with a choice. */
+export type TileInfo = { name: string; icon?: string; sizes: Size[]; group?: string; notes?: Partial<Record<Size, string>> };
 
 /** What the shell needs to show a module. The components are lazy: a disabled module's code never loads. */
 export type ModuleUi = {
@@ -52,6 +53,9 @@ export type ModuleUi = {
   /** The tiles it offers for the home board, by kind: a name, and the sizes it comes in, smallest
    *  first (the gallery swipes through them). Plain data, so listing them doesn't load the module. */
   tiles: Record<string, TileInfo>;
+  /** Its tiles are one tile that can show different things (a page to open, a reading): Add tiles and the
+   *  resize button have a dropdown to pick from, with this word before it. Each can be on the board once. */
+  choice?: string;
   /** Draws one of its tiles. */
   Tiles: LazyExoticComponent<ComponentType<TileProps>>;
   /** Its own page, opened from its tiles. Quick toggles has none. */
@@ -73,6 +77,7 @@ export const modules: Record<ModuleId, ModuleUi> = {
   focus,
   clock,
   "quick-toggles": quickToggles,
+  shortcuts,
 };
 
 /** A tile on the board is "<module id>/<kind>", like "quick-toggles/dark": this is its module. */

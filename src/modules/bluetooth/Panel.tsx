@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { commands, events } from "../../bindings";
-import { Tile } from "../../shell/Tile";
+import { commands, events, type BluetoothDeviceInfo } from "../../bindings";
+import { Tile, TileCard } from "../../shell/Tile";
 import { report } from "../../shell/report";
 import { useLive } from "../../shell/useLive";
 import type { TileProps } from "..";
@@ -16,12 +16,16 @@ const BLUETOOTH_OFF = (
 const HEADPHONES = String.fromCodePoint(0xe7f6);
 const CHEVRON = String.fromCodePoint(0xe76c);
 
+/** "80%", for a connected device that says. */
+const charge = (d: BluetoothDeviceInfo) => (d.battery === null ? null : `${d.battery}%`);
+
 const useBluetooth = () => useLive(commands.bluetoothState, events.bluetoothChanged);
 
 /** Home tile: Bluetooth on or off, and what's connected. */
 export function Tiles({ size, open }: TileProps) {
   const s = useBluetooth();
   if (!s) return null;
+  if (size === "2x2") return <DeviceCard s={s} open={open} />;
   const connected = s.devices.filter((d) => d.connected);
   // 1×1: on or off ("Bluetooth" doesn't fit in the Dot look's OCR-A).
   const detail =
@@ -46,6 +50,63 @@ export function Tiles({ size, open }: TileProps) {
       onToggle={s.on === null ? undefined : () => report("Bluetooth", commands.bluetoothSetOn(!s.on))}
       onOpen={open}
     />
+  );
+}
+
+/** 2×2: the Bluetooth switch in the title, and the paired audio devices, one tap to connect or disconnect. */
+function DeviceCard({ s, open }: { s: NonNullable<ReturnType<typeof useBluetooth>>; open: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const audio = s.devices.filter((d) => d.audio);
+  // Four rows fit; the last is "+N more" when there are more.
+  const shown = audio.length > 4 ? audio.slice(0, 3) : audio;
+  const more = audio.length - shown.length;
+  async function toggle(d: BluetoothDeviceInfo) {
+    setBusy(d.id);
+    setFailed(null);
+    const r = await commands.bluetoothConnect(d.id, !d.connected);
+    setBusy(null);
+    if (r.status === "error") setFailed(d.id);
+  }
+  return (
+    <TileCard
+      size="2x2"
+      label="Bluetooth"
+      detail={
+        s.on !== null && (
+          <input type="checkbox" role="switch" aria-label="Bluetooth" title="Bluetooth" checked={s.on} onChange={(e) => report("Bluetooth", commands.bluetoothSetOn(e.target.checked))} />
+        )
+      }
+    >
+      {s.on === null ? (
+        <p className="hint">This PC has no Bluetooth.</p>
+      ) : !s.on ? (
+        <p className="hint">Bluetooth is off.</p>
+      ) : audio.length === 0 ? (
+        <p className="hint">No paired headphones or speakers.</p>
+      ) : (
+        <div className="segmented vertical devices" role="group" aria-label="Paired audio devices">
+          {shown.map((d) => (
+            <button
+              key={d.id}
+              aria-pressed={d.connected}
+              className={d.connected ? "on" : ""}
+              disabled={busy !== null}
+              title={`${d.name}: ${d.connected ? "connected, click to disconnect" : "not connected, click to connect"}`}
+              onClick={() => toggle(d)}
+            >
+              <span className="device-name">{busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : failed === d.id ? "Couldn't connect" : d.name}</span>
+              {charge(d)}
+            </button>
+          ))}
+          {more > 0 && (
+            <button onClick={open} title="Show all devices">
+              +{more} more
+            </button>
+          )}
+        </div>
+      )}
+    </TileCard>
   );
 }
 
@@ -81,7 +142,7 @@ export default function Panel() {
             <span className="grow">
               <span className="tile-label">{d.name}</span>
               <span className="module-desc">
-                {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : d.connected ? "Connected" : "Not connected"}
+                {busy === d.id ? (d.connected ? "Disconnecting…" : "Connecting…") : d.connected ? ["Connected", charge(d)].filter(Boolean).join(" · ") : "Not connected"}
               </span>
             </span>
             {/* Windows lets apps connect audio devices only. */}

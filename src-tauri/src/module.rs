@@ -16,6 +16,7 @@ use crate::modules::keep_awake::KeepAwake;
 use crate::modules::now_playing::NowPlaying;
 use crate::modules::power::Power;
 use crate::modules::quick_toggles::QuickToggles;
+use crate::modules::shortcuts::Shortcuts;
 use crate::modules::system_monitor::SystemMonitor;
 use crate::modules::volume_mixer::VolumeMixer;
 use crate::modules::wifi::Wifi;
@@ -37,6 +38,7 @@ pub enum ModuleId {
     Displays,
     Clock,
     Focus,
+    Shortcuts,
 }
 
 /// For a Windows error people will see: its details go to the console, a plain sentence to the panel.
@@ -72,6 +74,7 @@ fn registry(app: &AppHandle) -> Vec<Box<dyn Module>> {
         Box::new(Displays::new(app.clone())),
         Box::new(Clock::new(app.clone())),
         Box::new(Focus::new(app.clone())),
+        Box::new(Shortcuts::new(app.clone())),
     ]
 }
 

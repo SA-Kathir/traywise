@@ -7,7 +7,7 @@ const nowPlaying: ModuleUi = {
   category: "sound",
   description: "Control what's playing",
   idle: "waits for media",
-  tiles: { media: { name: "Now playing", sizes: ["1x1", "2x1", "2x2", "4x2"] } },
+  tiles: { media: { name: "Now playing", sizes: ["2x1", "2x2", "4x2"] } },
   Tiles: lazy(() => import("./Panel").then((m) => ({ default: m.Tiles }))),
   Panel: lazy(() => import("./Panel")),
 };

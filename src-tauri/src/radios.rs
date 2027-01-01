@@ -143,6 +143,19 @@ pub enum SettingsPage {
     Bluetooth,
     /// Power & battery › Energy saver, which apps can read but not switch.
     EnergySaver,
+    // The Windows shortcuts tiles.
+    NightLight,
+    Update,
+    Apps,
+    StartupApps,
+    DefaultApps,
+    Storage,
+    Display,
+    Mouse,
+    Printers,
+    Vpn,
+    Personalise,
+    About,
 }
 
 #[tauri::command]
@@ -153,6 +166,18 @@ pub fn open_settings(page: SettingsPage) {
         SettingsPage::Wifi => w!("ms-availablenetworks:"),
         SettingsPage::Bluetooth => w!("ms-settings:bluetooth"),
         SettingsPage::EnergySaver => w!("ms-settings:batterysaver"),
+        SettingsPage::NightLight => w!("ms-settings:nightlight"),
+        SettingsPage::Update => w!("ms-settings:windowsupdate"),
+        SettingsPage::Apps => w!("ms-settings:appsfeatures"),
+        SettingsPage::StartupApps => w!("ms-settings:startupapps"),
+        SettingsPage::DefaultApps => w!("ms-settings:defaultapps"),
+        SettingsPage::Storage => w!("ms-settings:storagesense"),
+        SettingsPage::Display => w!("ms-settings:display"),
+        SettingsPage::Mouse => w!("ms-settings:mousetouchpad"),
+        SettingsPage::Printers => w!("ms-settings:printers"),
+        SettingsPage::Vpn => w!("ms-settings:network-vpn"),
+        SettingsPage::Personalise => w!("ms-settings:personalization"),
+        SettingsPage::About => w!("ms-settings:about"),
     };
     unsafe { ShellExecuteW(None, &HSTRING::from("open"), uri, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
 }

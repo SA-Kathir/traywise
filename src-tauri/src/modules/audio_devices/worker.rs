@@ -6,9 +6,14 @@
 use std::collections::HashMap;
 use std::ptr;
 use std::sync::mpsc::{Receiver, Sender};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
+use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as SessionManager,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
+};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
@@ -22,6 +27,7 @@ use windows::core::{PCWSTR, Result, implement};
 
 use super::{AudioDevicesChanged, AudioDevicesState, Msg, AudioDevice, Shared, ShortcutStatus, policy_config};
 use crate::audio;
+use crate::settings::OnDisconnect;
 use crate::shell::tray;
 
 pub fn run(app: AppHandle, tx: Sender<Msg>, rx: Receiver<Msg>) {
@@ -36,7 +42,9 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
     let mut mics = Mics { list: HashMap::new(), follow: false, tx: tx.clone() };
     let mut shortcut: Option<ShortcutStatus> = None;
     publish(app, &enumerator, &mut mics, &shortcut);
-    let mut lower_on_unplug = false;
+    let mut on_disconnect = OnDisconnect::Nothing;
+    // What was paused, when, and the output that went away: back within moments, it was only a dropout.
+    let mut paused: Option<(String, Instant, Vec<Session>)> = None;
     let mut default = default_output(&enumerator);
 
     // Sleeps until a message arrives. Bursts (one default change sends one per role) are handled together.
@@ -53,7 +61,7 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
                     let muted = mics.all_muted().unwrap_or(false);
                     report(mics.set_muted(!muted));
                 }
-                Msg::LowerOnUnplug(on) => lower_on_unplug = on,
+                Msg::OnDisconnect(choice) => on_disconnect = choice,
                 Msg::Shortcut(status) => {
                     shortcut = Some(status);
                     refresh = true;
@@ -62,10 +70,25 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
         }
         if refresh {
             publish(app, &enumerator, &mut mics, &shortcut);
-            // The output in use is gone and Windows picked another (not you choosing one): protect your ears.
             let now = default_output(&enumerator);
-            if lower_on_unplug && let (Some((old, _)), Some((_, ids))) = (&default, &now) && !ids.contains(old) {
-                report(lower_volume(&enumerator));
+            if let (Some((old, _)), Some((new, ids))) = (&default, &now) {
+                // The output in use is gone and Windows picked another (not you choosing one).
+                if !ids.contains(old) {
+                    match on_disconnect {
+                        OnDisconnect::Nothing => {}
+                        OnDisconnect::Quiet => report(lower_volume(&enumerator)),
+                        OnDisconnect::Pause => match pause_all() {
+                            Ok(sessions) => paused = Some((old.clone(), Instant::now(), sessions)),
+                            Err(e) => report(Err(e)),
+                        },
+                    }
+                } else if let Some((_, at, sessions)) = paused.take_if(|(gone, ..)| gone == new)
+                    && at.elapsed() < DROPOUT
+                {
+                    for s in sessions {
+                        report(s.TryPlayAsync().and_then(|p| p.join()).map(drop));
+                    }
+                }
             }
             default = now;
         }
@@ -78,6 +101,17 @@ fn serve(app: &AppHandle, tx: &Sender<Msg>, rx: &Receiver<Msg>) -> Result<()> {
 
 /// How loud the output you fall back to may be right after the other one disconnects (a fraction of full).
 const QUIET: f32 = 0.30;
+
+/// Headphones back this soon only dropped out: what was paused plays on.
+const DROPOUT: Duration = Duration::from_secs(10);
+
+/// Pauses every app that's playing (those Windows' own media controls know), and returns them.
+fn pause_all() -> Result<Vec<Session>> {
+    let sessions = SessionManager::RequestAsync()?.join()?.GetSessions()?;
+    let playing = |s: &Session| s.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).is_ok_and(|p| p == Status::Playing);
+    let pause = |s: &Session| s.TryPauseAsync().and_then(|p| p.join()).unwrap_or(false);
+    Ok(sessions.into_iter().filter(|s| playing(s) && pause(s)).collect())
+}
 
 /// The default output's id and the ids of every active output. None when there's no output at all.
 fn default_output(enumerator: &IMMDeviceEnumerator) -> Option<(String, Vec<String>)> {

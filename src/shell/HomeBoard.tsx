@@ -5,7 +5,7 @@ import { defaultBoard, modules, tileModule, type Size } from "../modules";
 import { cycle, pairOrDefault, READING_CHOICES } from "../modules/system-monitor/readings";
 import { Guard } from "./Guard";
 import { useSettings } from "./SettingsContext";
-import { add, COLUMNS, compact, move, pack, remove, shift, type Placed } from "./board";
+import { add, COLUMNS, compact, move, nearestSize, pack, remove, renameReplaced, shift, type Placed } from "./board";
 import { groupOf, optionsOf } from "./options";
 import { Pending } from "./useLive";
 
@@ -49,18 +49,17 @@ export function newTile(id: string): Placed {
 
 /** The pages to show: the saved ones (or the default board as one page, before it's first changed),
  *  less any tile this version doesn't know (a hand-edited or newer settings file), whose module is
- *  off, or that's already on an earlier page. A size the tile no longer comes in (Keep awake's old
- *  2×2) becomes its default size. */
+ *  off, or that's already on an earlier page. A size the tile no longer comes in becomes the nearest one it has. */
 export function pagesToShow(saved: Placed[][] | null, enabled: ModuleId[], auto: boolean): Placed[][] {
   if (!saved?.length) return [startingBoard(enabled)];
   const seen = new Set<string>();
-  return saved.map((page) => {
+  return renameReplaced(saved).map((page) => {
     const known = page.flatMap((t) => {
       const module = tileModule(t.id);
       const kind = enabled.includes(module) && !seen.has(t.id) && modules[module].tiles[kindOf(t.id)];
       seen.add(t.id);
       if (!kind) return [];
-      return [kind.sizes.includes(sizeOf(t)) ? t : { ...newTile(t.id), x: t.x, y: t.y }];
+      return [kind.sizes.includes(sizeOf(t)) ? t : { ...t, ...nearestSize(kind.sizes, t) }];
     });
     // A resized tile may now overlap its neighbours: settle them either way.
     return auto ? pack(known) : compact(known);
@@ -466,7 +465,7 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
                   <button
                     className="tile-badge tile-resize"
                     aria-label={`Change ${name}, now ${label}`}
-                    title="Change size or look"
+                    title="Change this tile"
                     onClick={() => onChangeTile(t)}
                   >
                     {RESIZE}

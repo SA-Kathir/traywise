@@ -16,7 +16,7 @@ Details: `CHANGELOG.md`. Releases: https://github.com/SA-Kathir/traywise/release
 
 ## In progress
 
-- **0.4.1** (on `dev`, not released): the Glass look as liquid glass (frosted or clear, with your wallpaper over a plain background), the logo and a status line in the title bar, a tab bar you can drag through the pages, simpler Settings and Keep awake, and many fixes. More small features may still join it.
+- **0.4.1** (on `dev`, not released): the Glass look as liquid glass (frosted or clear, with your wallpaper over a plain background), the logo and a status line in the title bar, a tab bar you can drag through the pages, simpler Settings and Keep awake, and many fixes. On `feature/more-qol`: Network, Disk and Power tiles, a power menu, Windows shortcuts, Bluetooth battery levels, and pausing when headphones disconnect.
 
 Work goes on a `feature/<name>` or `fix/<name>` branch from `dev` and is merged by pull request; when several run at once, each gets its own git worktree (a sibling folder like `../tw-<name>`), removed once its branch is merged.
 

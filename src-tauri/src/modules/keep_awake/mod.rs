@@ -6,7 +6,7 @@
 
 mod worker;
 
-pub(crate) use worker::clock_in;
+pub(crate) use worker::{clock_in, modern_standby};
 
 use std::sync::Mutex;
 use std::sync::mpsc::{Sender, channel};

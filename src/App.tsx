@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commands, events, type ModuleId, type Settings } from "./bindings";
-import { categories, modules, tileModule, type Category, type Size } from "./modules";
+import { categories, modules, tileModule, type Category } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
 import { add, moveToPage, pack, resize, type Placed } from "./shell/board";
 import { Guard } from "./shell/Guard";
@@ -21,6 +21,8 @@ import "./shell/liquid.css";
 import "./shell/dot.css";
 import "./shell/glass.css";
 import "./shell/glass-widgets.css";
+import type { TileOption } from "./shell/options";
+import { PowerMenu } from "./shell/PowerMenu";
 import { trackGlassShapes } from "./shell/glassShapes";
 import { trackPresses } from "./shell/press";
 import "./shell/island.css";
@@ -57,6 +59,7 @@ function App() {
   // Edit mode on Home, its list of tiles to add, and its overview of pages.
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [powerMenu, setPowerMenu] = useState(false);
   /** The id of the tile whose gallery (the resize button) is open. */
   const [changing, setChanging] = useState<string | null>(null);
   const [overview, setOverview] = useState(false);
@@ -122,6 +125,7 @@ function App() {
       }
       setView("home"); // every open starts on the main view, like Windows' own flyouts
       setPage(0);
+      setPowerMenu(false);
       setEditing(false);
       setAdding(false);
       setChanging(null);
@@ -145,20 +149,21 @@ function App() {
     };
   }, []);
 
-  // Esc steps out: from the tray of tiles to add or the pages, then out of edit mode, then from a page
+  // Esc steps out: from the power menu, from the tray of tiles to add or the pages, then out of edit mode, then from a page
   // back to Home, and from Home it closes the panel. (A control that used Esc itself, like cancelling a
   // shortcut or closing a list, has already handled it.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (editing && changing) setChanging(null);
+      if (powerMenu) setPowerMenu(false);
+      else if (editing && changing) setChanging(null);
       else if (editing) (adding ? setAdding : overview ? setOverview : setEditing)(false);
       else if (view !== "home") setView("home");
       else commands.closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, adding, changing, overview, view]);
+  }, [editing, adding, changing, overview, view, powerMenu]);
 
   // The look's classes: on the panel, so cards and controls can use its colours (--accent), and on
   // html, so the page behind the panel (the scrollbar's strip) gets the same background.
@@ -228,18 +233,15 @@ function App() {
   /** `next` with the tiles of modules that are off, which aren't shown but come back with their module. */
   const withHidden = (next: Placed[][]) =>
     next.map((p, i) => [...p, ...(settings.pages?.[i] ?? []).filter((t) => !enabled.includes(tileModule(t.id)))]);
+  /** The tile just added or changed, with what it shows (the two-reading tile). */
+  const withReadings = (board: Placed[], id: string, readings?: TileOption["readings"]) =>
+    board.map((t) => (t.id === id ? { ...t, readings: readings ?? null } : t));
   // Every change to the board is saved straight away, on the page on screen unless `at` says another.
   const setBoard = (board: Placed[], at = current) => save({ ...settings, pages: withHidden(pages.map((p, i) => (i === at ? board : p))) });
   /** Saves the pages and shows page `show`. */
   const setPages = (next: Placed[][], show: number) => {
     save({ ...settings, pages: next });
     setPage(show);
-  };
-  const showTile = (id: string) => {
-    const i = pages.findIndex((p) => p.some((t) => t.id === id));
-    if (i < 0) return;
-    setView("home");
-    setPage(i);
   };
   const editHome = view === "home" && editing;
   const tabbed = view !== "settings" && view !== "modules" && !editHome;
@@ -278,7 +280,7 @@ function App() {
   }
 
   return (
-    <SettingsContext.Provider value={{ settings, save, showTile }}>
+    <SettingsContext.Provider value={{ settings, save }}>
     <main className={`${panelClass} fixed`}>
       {glass && settings.glassWallpaper === "tray" && <div className="glass-tray" />}
       <header className="row">
@@ -322,7 +324,7 @@ function App() {
             <button className="icon-button" aria-label="Settings" title="Settings" onClick={() => setView("settings")}>
               {GEAR}
             </button>
-            <button className="icon-button" aria-label="Quit" title="Quit Traywise" onClick={() => commands.quit()}>
+            <button className="icon-button" aria-label="Power" title="Power" aria-haspopup="dialog" onClick={() => setPowerMenu(true)}>
               {POWER}
             </button>
           </>
@@ -433,13 +435,14 @@ function App() {
       )}
       </div>
       {view === "home" && enabled.length > 0 && pages.length > 1 && <PageDots count={pages.length} page={current} onPage={setPage} />}
+      {powerMenu && <PowerMenu onClose={() => setPowerMenu(false)} />}
       {editHome && adding && (
         <AddTiles
           enabled={enabled}
           tiles={pages.flat()}
-          onAdd={(id, size: Size) => {
+          onAdd={({ id, size, readings }) => {
             const [w, h] = size.split("x").map(Number);
-            setBoard(add(tiles, id, w, h, auto));
+            setBoard(withReadings(add(tiles, id, w, h, auto), id, readings));
             setAdding(false);
             // It may land below what's on screen.
             requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
@@ -451,9 +454,10 @@ function App() {
       {editHome && changing && tiles.some((t) => t.id === changing) && (
         <ChangeTile
           tile={tiles.find((t) => t.id === changing)!}
-          onPick={({ id, size }) => {
+          tiles={pages.flat()}
+          onPick={({ id, size, readings }) => {
             const [w, h] = size.split("x").map(Number);
-            setBoard(resize(tiles, changing, w, h, auto, id));
+            setBoard(withReadings(resize(tiles, changing, w, h, auto, id), id, readings));
             setChanging(null);
           }}
           onClose={() => setChanging(null)}

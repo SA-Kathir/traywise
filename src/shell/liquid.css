@@ -287,6 +287,34 @@ button.tile-title:hover {
 .tile-card .segmented.vertical {
   overflow: hidden;
 }
+/* Bluetooth 2×2: a long name is cut before the charge at the end of its row. */
+.devices button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.device-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Power 2×2: three rows of words, closer together so they fit under the battery. */
+.tile-card .segmented.vertical.modes {
+  padding: 2px;
+  gap: 0;
+}
+.tile-card .segmented.vertical.modes button {
+  min-height: 0;
+  padding: 2px 8px;
+  line-height: 1.25;
+}
+/* Power 2×2 without a battery: the current mode's name, large. */
+.power-mode {
+  font-size: 18px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
 .tile-card .segmented.vertical button {
   padding: 4px 8px;
   font-size: 12px;
@@ -526,6 +554,22 @@ button.tile-title:hover {
 .tray .link-row {
   margin-top: 0;
 }
+/* The power menu: two columns of buttons, the odd one out across both. */
+.power-menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.power-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+}
+.power-menu button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
 .tray-tile {
   display: flex;
   align-items: center;
@@ -553,6 +597,7 @@ button.tile-title:hover {
 }
 .gallery-fit {
   position: relative;
+  margin: auto;
 }
 .gallery-board {
   width: max-content;
@@ -591,6 +636,102 @@ button.tile-title:hover {
   font-size: 12px;
   color: rgb(var(--ink) / 0.65);
   text-align: center;
+}
+/* A dropdown (Select.tsx): one line, and its list over what's above it. */
+.gallery-selects {
+  display: flex;
+  align-self: stretch;
+  gap: 8px;
+}
+.select {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.select-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.select-label,
+.select-off {
+  color: rgb(var(--ink) / 0.6);
+}
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+}
+.select-field > .icon {
+  font-size: 10px;
+}
+.select-list {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  max-height: 232px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--select-list, #26272b);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+.panel .select-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  text-align: left;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+.panel .select-list button:is(:hover, :focus-visible):not(:disabled) {
+  background: rgb(var(--ink) / 0.1);
+}
+.select-list::-webkit-scrollbar {
+  width: 6px;
+}
+.select-list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgb(var(--ink) / 0.22);
+}
+.select-off {
+  font-size: 11px;
+}
+.look-liquid {
+  --select-list: color-mix(in srgb, var(--c2) 55%, #101114);
+}
+.look-glass {
+  --select-list: color-mix(in srgb, var(--accent) 16%, #12141c);
+}
+.look-windows .select-list {
+  border-radius: 8px;
+}
+/* OCR-A is wide: "Right  Download" fits half the tray at 11 px. */
+.look-dot .select-field {
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+@media (prefers-color-scheme: light) {
+  :is(.look-dot, .look-windows) {
+    --select-list: #fff;
+  }
 }
 .gallery-action {
   align-self: stretch;
@@ -774,6 +915,45 @@ label.row + .hint,
   flex: none;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Windows shortcuts: a small arrow at the top right, since they open Windows Settings. */
+.leaves .tile-detail {
+  white-space: normal;
+}
+.tile-leaves {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+/* Network: download and upload side by side, each number over its arrow and unit; at 2×2 their last minute
+   under them. Disk: how full, over a bar. */
+.stats:is(.net, .disk) {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+}
+.net-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.net-cell {
+  display: flex;
+  flex-direction: column;
+}
+.net-cell .tile-detail {
+  font-size: 11px;
+  line-height: 13px;
+}
+.net.size-2x2 .stat-chip-value .num {
+  font-size: 28px;
+}
+.graph .also {
+  stroke: rgb(var(--ink) / 0.5);
 }
 
 .stat + .stat {
@@ -1160,11 +1340,12 @@ section > .link-row:only-child {
 @media not (prefers-reduced-motion: reduce) {
   /* The lights run to their places one after another. */
   .mark b {
-    transition: translate 520ms linear(0, 0.047, 0.163, 0.317, 0.483, 0.643, 0.784, 0.901, 0.993, 1.061 36%, 1.127, 1.15, 1.142, 1.114, 1.078, 1.043, 1.013 62%, 0.982, 0.978, 0.983, 0.992, 1.002, 1);
+    --run: linear(0, 0.047, 0.163, 0.317, 0.483, 0.643, 0.784, 0.901, 0.993, 1.061 36%, 1.127, 1.15, 1.142, 1.114, 1.078, 1.043, 1.013 62%, 0.982, 0.978, 0.983, 0.992, 1.002, 1);
+    transition: translate 520ms var(--run) var(--late, 0ms);
   }
-  .mark b:nth-of-type(2) { transition-delay: 25ms; }
-  .mark b:nth-of-type(3) { transition-delay: 50ms; }
-  .mark b:nth-of-type(4) { transition-delay: 75ms; }
+  .mark b:nth-of-type(2) { --late: 25ms; }
+  .mark b:nth-of-type(3) { --late: 50ms; }
+  .mark b:nth-of-type(4) { --late: 75ms; }
   .title-line {
     animation: title-line 260ms ease-out;
   }
@@ -2222,9 +2403,39 @@ button.clock-main:hover {
 button.pomo-main:hover {
   background: none;
 }
+/* 4×2: the graphic and the countdown under it on the left, the starts or the controls on the right. */
+.pomo-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
 .pomo.size-4x2 .pomo-main {
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+.pomo-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 10px;
+  text-align: center;
+}
+.pomo-side .pomo-rounds {
+  margin: 0;
+}
+.pomo-presets {
+  display: flex;
+  gap: 6px;
+}
+.pomo-presets button {
+  min-width: 56px;
+  padding: 4px 10px;
+  font-size: 13px;
 }
 .pomo-arc {
   flex: none;
@@ -2262,8 +2473,8 @@ button.pomo-main:hover {
   }
 }
 .pomo.size-4x2 .pomo-glass {
-  width: 75px;
-  height: 89px;
+  width: 54px;
+  height: 64px;
 }
 .pomo-glass :is(.sand, .grain) {
   fill: var(--focus);
@@ -2318,7 +2529,7 @@ button.pomo-main:hover {
 }
 
 .pomo.size-4x2 .pomo-read .num {
-  font-size: 56px;
+  font-size: 28px;
 }
 /* The arc has the time inside it. */
 .pomo.arc.size-2x2 .pomo-read {
@@ -2408,17 +2619,57 @@ button.pomo-main:hover {
   flex-direction: column;
   gap: 8px;
 }
-.focus-starts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+.focus-page > .hint {
+  margin: 0;
+}
+.focus-page > .focus-start {
   width: 100%;
 }
-.focus-starts button {
+.focus-page > section {
+  margin-top: 4px;
+}
+.focus-left {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.focus-keys {
+  display: flex;
+  gap: 8px;
+}
+.focus-keys button {
+  flex: 1 1 auto;
+}
+/* A length: − 25 min +, the number can be typed. */
+.segmented.minutes {
+  align-items: center;
+}
+.setting > .segmented.minutes button {
   flex: none;
-  width: 64px;
-  min-width: 0;
+  width: 32px;
+  padding: 4px 0;
+}
+.minutes label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 68px;
+  font-size: 12px;
+}
+.minutes input {
+  width: 3ch;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.minutes input::-webkit-inner-spin-button,
+.minutes input::-webkit-outer-spin-button {
+  appearance: none;
 }
 
 /* ---- 2×2 toggle tiles, and the Connect pages ---------------------------------------------- */
@@ -2494,18 +2745,6 @@ input.text {
   border-radius: 8px;
   background: rgb(var(--ink) / 0.06);
   user-select: text;
-}
-/* Focus's custom timer: a short centred number, no native spin buttons. */
-input.text.timer-minutes {
-  width: 5em;
-  margin-top: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  appearance: textfield;
-}
-input.timer-minutes::-webkit-inner-spin-button,
-input.timer-minutes::-webkit-outer-spin-button {
-  appearance: none;
 }
 button.net-row {
   width: 100%;
@@ -3146,11 +3385,11 @@ html:not(.clear) body::after {
 .pomo.glass {
   position: relative;
 }
-.pomo.glass .pomo-main {
+.pomo.glass.size-2x2 .pomo-main {
   justify-content: center;
   transition: transform 0.22s ease-out;
 }
-.pomo.glass .pomo-keys {
+.pomo.glass.size-2x2 .pomo-keys {
   position: absolute;
   top: 50%;
   right: 12px;
@@ -3161,28 +3400,28 @@ html:not(.clear) body::after {
   transform: translateY(-50%);
   transition: opacity 0.22s ease-out;
 }
-.pomo.glass .pomo-keys button {
+.pomo.glass.size-2x2 .pomo-keys button {
   min-width: 30px;
   min-height: 26px;
   padding: 0 4px;
 }
-.pomo.glass.on:is(:hover, :focus-within) .pomo-main {
+.pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-main {
   transform: translateX(-26px);
 }
-.pomo.glass.on:is(:hover, :focus-within) .pomo-keys {
+.pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-keys {
   opacity: 1;
   pointer-events: auto;
 }
 /* No hover (touch): the controls stay, as a compact row at the bottom, and the glass is smaller. */
 @media (hover: none) {
-  .pomo.glass .pomo-keys {
+  .pomo.glass.size-2x2 .pomo-keys {
     position: static;
     flex-direction: row;
     opacity: 1;
     pointer-events: auto;
     transform: none;
   }
-  .pomo.glass.on:is(:hover, :focus-within) .pomo-main {
+  .pomo.glass.size-2x2.on:is(:hover, :focus-within) .pomo-main {
     transform: none;
   }
   .pomo.glass.size-2x2 .pomo-glass {
@@ -3191,7 +3430,7 @@ html:not(.clear) body::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pomo.glass .pomo-main {
+  .pomo.glass.size-2x2 .pomo-main {
     transition: none;
   }
 }
