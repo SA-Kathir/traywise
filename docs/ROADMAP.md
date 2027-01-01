@@ -11,7 +11,7 @@ The single place to see where Traywise is and where it's going. Update it when a
 | 0.3.0 | 2026-11-03 | Displays, Power, Clock and Focus modules, per-app audio output, board pages, a new open and close animation, the Liquid look renamed Tint, a new app icon |
 | 0.3.1 | 2026-11-07 | Tray menu and accent icon, Esc, Pomodoro Focus (arc or hourglass), choose the microphone, Shortcuts in Settings, larger Project tiles, a calmer System monitor, in-app updates with progress |
 | 0.4.0 | 2026-11-14 | The Glass look, dials and sliders for Volume and Brightness, a gallery for adding and resizing tiles, GPU usage, refresh rate, hotspot and airplane tiles, Docked keep awake, every screen supported |
-| 0.4.1 | 2026-12-27 | Fixes: a freeze when switching off a module, settings that wouldn't save when the shortcut was taken, Energy saver, Do not disturb left on by Focus; keyboard control for the dials and sliders |
+| 0.4.1 | 2027-01-01 | Glass as real liquid glass; dragging through the tabs; a power menu; Windows shortcuts; Network, Disk and Power tiles; Bluetooth battery levels; simpler Focus, Keep awake and Settings; many fixes |
 
 Details: `CHANGELOG.md`. Releases: https://github.com/SA-Kathir/traywise/releases
 

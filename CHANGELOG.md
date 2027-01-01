@@ -1,23 +1,40 @@
 # Changelog
 
-## 0.4.1 (2026-12-27)
+## 0.4.1 (2027-01-01)
 
-Mostly fixes: a freeze, settings that wouldn't save, and a few wrong readings, plus less work while the panel is closed.
+**Glass** is now real liquid glass, the power button does a lot more, and there are new tiles for Windows Settings, your network and your disk. Plus simpler pages and a long list of fixes.
 
-- **Freeze when switching off a module.** Switching off Keep awake while it was keeping the PC awake, or Audio devices while the microphones were muted, could freeze Traywise for good.
-- **Settings.** If another app already used the shortcut that opens Traywise (Ctrl+Alt+T unless you changed it), no setting could be saved, and first-run setup went back to its first step. Everything else now saves as usual, and the shortcut starts working at the next save once the other app lets go of it.
-- **Power.** Energy saver no longer shows as off on PCs where Windows doesn't announce that you've switched it on by hand, and it's read again each time the panel opens.
-- **Focus.**
-  - Quitting Traywise or installing an update during a cycle no longer leaves Do not disturb on.
-  - The long rest box can be cleared to type a new length.
-- **Audio devices.** Mute all reaches every microphone, even when one of them fails.
-- **Volume mixer.** A new app no longer shows up with the name and icon of one that has closed.
-- **Volume and Brightness.** The 2×2 dial and the sliders work from the keyboard: Tab to them, then the arrow keys, PageUp / PageDown, Home and End.
-- **Keep awake.** The 2×2 tile now says the right thing in Plugged in and Docked modes, like the smaller sizes.
-- **Edit mode.** Removing two tiles quickly no longer brings the first one back.
-- **Lighter.**
-  - Focus, Keep awake and Now playing no longer redraw every second while the panel is closed.
-  - Opening from the screen edge reads your screens, Wi-Fi and Bluetooth once instead of twice, and resting on the edge in a fullscreen game no longer wakes the panel.
+### Highlights
+
+- **Glass, rebuilt.** Every tile floats over your desktop on its own and bends what's behind it at the edges. Choose **Frosted** or **Clear**, and **Soft** or **Vivid**. Over a plain window, the glass can show your wallpaper instead. Windows draws it all, so Traywise never sees your screen. It uses more graphics power than the other looks while the panel is open, and none while it's closed.
+- **Power menu.** The power button now opens Lock, Sleep, Sign out, Restart, Shut down and Quit Traywise. Anything that closes your apps asks first.
+- **Windows shortcuts.** A new module with tiles that open the Windows Settings pages you'd otherwise dig for, like Night light, Startup apps or Storage. Switch it on in Settings › Modules.
+- **New tiles.** **Network** shows download and upload together, **Disk** shows how full it is, and **Power** has the battery and the power modes. Bluetooth's 2×2 connects your headphones in one tap.
+- **Get around faster.** Drag along the tab bar to move through the pages, and use the mouse wheel to go from one Home page to the next.
+- **When headphones disconnect**, Traywise can pause what's playing, and carry on if they're back within 10 seconds.
+- **Bluetooth battery levels** for connected devices that share them.
+
+### Smaller changes
+
+- **Focus** has a simpler page: pick a length, adjust it, press Start.
+- **Keep awake** is now in Tools, with one switch and one choice of when. It can pause on low battery.
+- **Settings** is shorter, with explanations behind an ⓘ.
+- The title bar shows the logo and a line with what matters on that page. You can switch the line off.
+- The tray menu can start Keep awake and Focus, and a middle-click mutes your microphones.
+- One brightness slider for all your screens, and a button to check for updates.
+- Three tile sizes that added nothing are gone (Lock 2×1, Project 1×1, Now playing 1×1). Yours change to the nearest size.
+
+### Fixes
+
+- Switching off Keep awake or Audio devices could freeze Traywise.
+- Settings wouldn't save if another app used the shortcut that opens Traywise.
+- Opening from the screen edge didn't work while some apps covered the screen with a see-through window.
+- Do not disturb goes back to how you had it after Focus, even if you quit or update halfway.
+- Switching Airplane mode off only brings back what it had switched off.
+- Mute all reaches every microphone, and one app or device that fails no longer affects the rest of the mixer.
+- Energy saver shows as on when you switched it on yourself.
+- Dials and sliders work from the keyboard and stay where you leave them.
+- Clearer messages when Windows refuses something, and less work while the panel is closed.
 
 ## 0.4.0 (2026-11-14)
 
