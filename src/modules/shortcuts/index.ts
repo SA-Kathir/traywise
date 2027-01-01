@@ -8,8 +8,8 @@ const shortcuts: ModuleUi = {
   category: "tools",
   description: "Windows Settings pages",
   idle: "does nothing",
-  tiles: Object.fromEntries(Object.entries(PAGES).map(([id, p]) => [id, { name: p.name, sizes: ["1x1"], notes: { "1x1": "opens it in Windows Settings" } }])),
-  choice: true,
+  tiles: Object.fromEntries(Object.entries(PAGES).map(([id, p]) => [id, { name: p.name, icon: p.icon, sizes: ["1x1"], notes: { "1x1": "opens it in Windows Settings" } }])),
+  choice: "Opens",
   Tiles: lazy(() => import("./Tiles")),
 };
 

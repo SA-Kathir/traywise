@@ -637,24 +637,101 @@ button.tile-title:hover {
   color: rgb(var(--ink) / 0.65);
   text-align: center;
 }
-/* What a tile with a choice can show: as many to a row as fit. */
-.gallery-choices {
+/* A dropdown (Select.tsx): one line, and its list over what's above it. */
+.gallery-selects {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 2px;
-}
-.gallery-choices button {
-  min-height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.gallery-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   align-self: stretch;
   gap: 8px;
+}
+.select {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.select-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.select-label,
+.select-off {
+  color: rgb(var(--ink) / 0.6);
+}
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+}
+.select-field > .icon {
+  font-size: 10px;
+}
+.select-list {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  max-height: 232px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--select-list, #26272b);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+.panel .select-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  text-align: left;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+.panel .select-list button:is(:hover, :focus-visible):not(:disabled) {
+  background: rgb(var(--ink) / 0.1);
+}
+.select-list::-webkit-scrollbar {
+  width: 6px;
+}
+.select-list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgb(var(--ink) / 0.22);
+}
+.select-off {
+  font-size: 11px;
+}
+.look-liquid {
+  --select-list: color-mix(in srgb, var(--c2) 55%, #101114);
+}
+.look-glass {
+  --select-list: color-mix(in srgb, var(--accent) 16%, #12141c);
+}
+.look-windows .select-list {
+  border-radius: 8px;
+}
+/* OCR-A is wide: "Right  Download" fits half the tray at 11 px. */
+.look-dot .select-field {
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+@media (prefers-color-scheme: light) {
+  :is(.look-dot, .look-windows) {
+    --select-list: #fff;
+  }
 }
 .gallery-action {
   align-self: stretch;

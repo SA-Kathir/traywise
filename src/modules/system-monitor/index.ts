@@ -21,9 +21,10 @@ const systemMonitor: ModuleUi = {
       notes: { "1x1": "how full it is", "2x1": "how full it is, and the free space" },
     },
     gpu: { name: "GPU", sizes: ["1x1", "2x1", "2x2"] },
-    monitor: { name: "Two at once", sizes: ["4x1", "4x2"] },
+    // Two readings side by side: the wide sizes of whichever one is picked.
+    monitor: { name: "System monitor", sizes: ["4x1", "4x2"], notes: { "4x1": "two readings", "4x2": "two readings, with more detail" } },
   },
-  choice: true,
+  choice: "Shows",
   Tiles: lazy(() => import("./Panel").then((m) => ({ default: m.Tiles }))),
   Panel: lazy(() => import("./Panel")),
 };

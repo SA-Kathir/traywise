@@ -37,8 +37,8 @@ export type TileProps = {
 
 /** A tile a module offers. `group` marks a variant of another tile (that tile's kind): the Add
  *  tiles gallery shows a tile and its variants together. `notes` say, in a few words, what each size
- *  is: they caption the gallery. */
-export type TileInfo = { name: string; sizes: Size[]; group?: string; notes?: Partial<Record<Size, string>> };
+ *  is: they caption the gallery. `icon` is for the dropdown of a tile with a choice. */
+export type TileInfo = { name: string; icon?: string; sizes: Size[]; group?: string; notes?: Partial<Record<Size, string>> };
 
 /** What the shell needs to show a module. The components are lazy: a disabled module's code never loads. */
 export type ModuleUi = {
@@ -54,8 +54,8 @@ export type ModuleUi = {
    *  first (the gallery swipes through them). Plain data, so listing them doesn't load the module. */
   tiles: Record<string, TileInfo>;
   /** Its tiles are one tile that can show different things (a page to open, a reading): Add tiles and the
-   *  resize button list them to pick from. Each can be on the board once. */
-  choice?: boolean;
+   *  resize button have a dropdown to pick from, with this word before it. Each can be on the board once. */
+  choice?: string;
   /** Draws one of its tiles. */
   Tiles: LazyExoticComponent<ComponentType<TileProps>>;
   /** Its own page, opened from its tiles. Quick toggles has none. */

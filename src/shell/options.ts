@@ -2,7 +2,7 @@ import { modules, type Size } from "../modules";
 import type { ModuleId, Reading } from "../bindings";
 
 /** One thing the gallery can show: a tile (by id) at a size, with its name and a note on what it is. */
-export type TileOption = { id: string; size: Size; name: string; note?: string; readings?: [Reading, Reading] };
+export type TileOption = { id: string; size: Size; name: string; icon?: string; note?: string; readings?: [Reading, Reading] };
 
 /** The one group of a module whose tiles are a choice of one tile. */
 const CHOICE = "*";
@@ -34,7 +34,7 @@ const cells = (size: Size) => size.split("x").map(Number) as [w: number, h: numb
 export function optionsOf(module: ModuleId, group: string): TileOption[] {
   const options = kindsIn(module, group).flatMap((kind) => {
     const t = modules[module].tiles[kind];
-    return t.sizes.map((size) => ({ id: `${module}/${kind}`, size, name: t.name, note: t.notes?.[size] }));
+    return t.sizes.map((size) => ({ id: `${module}/${kind}`, size, name: t.name, icon: t.icon, note: t.notes?.[size] }));
   });
   return group === CHOICE ? options : options.sort((a, b) => cells(a.size)[1] - cells(b.size)[1] || cells(a.size)[0] - cells(b.size)[0]);
 }
