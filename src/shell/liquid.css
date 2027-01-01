@@ -2542,17 +2542,57 @@ button.pomo-main:hover {
   flex-direction: column;
   gap: 8px;
 }
-.focus-starts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+.focus-page > .hint {
+  margin: 0;
+}
+.focus-page > .focus-start {
   width: 100%;
 }
-.focus-starts button {
+.focus-page > section {
+  margin-top: 4px;
+}
+.focus-left {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.focus-keys {
+  display: flex;
+  gap: 8px;
+}
+.focus-keys button {
+  flex: 1 1 auto;
+}
+/* A length: − 25 min +, the number can be typed. */
+.segmented.minutes {
+  align-items: center;
+}
+.setting > .segmented.minutes button {
   flex: none;
-  width: 64px;
-  min-width: 0;
+  width: 32px;
+  padding: 4px 0;
+}
+.minutes label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 68px;
+  font-size: 12px;
+}
+.minutes input {
+  width: 3ch;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.minutes input::-webkit-inner-spin-button,
+.minutes input::-webkit-outer-spin-button {
+  appearance: none;
 }
 
 /* ---- 2×2 toggle tiles, and the Connect pages ---------------------------------------------- */
@@ -2628,18 +2668,6 @@ input.text {
   border-radius: 8px;
   background: rgb(var(--ink) / 0.06);
   user-select: text;
-}
-/* Focus's custom timer: a short centred number, no native spin buttons. */
-input.text.timer-minutes {
-  width: 5em;
-  margin-top: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  appearance: textfield;
-}
-input.timer-minutes::-webkit-inner-spin-button,
-input.timer-minutes::-webkit-outer-spin-button {
-  appearance: none;
 }
 button.net-row {
   width: 100%;

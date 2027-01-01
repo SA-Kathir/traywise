@@ -11,6 +11,12 @@ export function clock(seconds: number) {
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 }
 
+/** If the saved lengths are missing (a settings file edited by hand). */
+export const FALLBACK: FocusPreset = { focus: 25, rest: 5 };
+/** A saved length on a button: "25 min", or "25/5" when another one focuses as long. */
+export const lengthName = (p: FocusPreset, all: FocusPreset[]) =>
+  all.some((o) => o !== p && o.focus === p.focus) ? `${p.focus}/${p.rest}` : `${p.focus} min`;
+
 export const start = (p: FocusPreset) => report("Focus", commands.focusStart(p.focus, p.rest));
 export const control = (action: FocusAction) => report("Focus", commands.focusControl(action));
 

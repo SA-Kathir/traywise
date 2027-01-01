@@ -7,8 +7,6 @@ import type { Settings } from "../bindings";
 export const SettingsContext = createContext<{
   settings: Settings;
   save: (next: Settings) => void;
-  /** Leaves a module's page for Home, on the page that has this tile (like "focus/focus"). Does nothing if no page has it. */
-  showTile: (tileId: string) => void;
 } | null>(null);
 
 export const useSettings = () => useContext(SettingsContext)!;

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { commands, type FocusMode, type FocusPreset } from "../../bindings";
+import { commands, type FocusMode } from "../../bindings";
 import { Num, Tile } from "../../shell/Tile";
 import { report } from "../../shell/report";
 import { useSettings } from "../../shell/SettingsContext";
 import type { TileProps } from "..";
-import { clock, control, start, useCycle } from "./cycle";
+import { clock, control, FALLBACK, lengthName, start, useCycle } from "./cycle";
 import { Arc, Hourglass } from "./Gauges";
 
 // Segoe Fluent Icons glyphs.
@@ -16,7 +16,6 @@ const NEXT = String.fromCodePoint(0xe893);
 const STOP = String.fromCodePoint(0xe71a);
 const GEAR = String.fromCodePoint(0xe713);
 
-const FALLBACK: FocusPreset = { focus: 25, rest: 5 };
 
 /** Two tiles: Focus is a Pomodoro-style cycle (focus and rest rounds that can switch Do not disturb
  *  on while they run); Do not disturb is a plain on/off switch that never affects the cycle. Both
@@ -124,7 +123,7 @@ export default function Tiles({ kind, size, open }: TileProps) {
                 <span className="pomo-presets">
                   {presets.map((p, i) => (
                     <button key={`${p.focus}/${p.rest}/${i}`} title={`Start ${p.focus} focus, ${p.rest} rest`} aria-label={`Start ${p.focus} minutes focus, ${p.rest} minutes rest`} onClick={() => start(p)}>
-                      {p.focus}/{p.rest}
+                      {lengthName(p, presets)}
                     </button>
                   ))}
                 </span>
