@@ -196,8 +196,10 @@ There are no white specular highlights, no blobs and no refraction. The backgrou
 ## Panel layout
 
 - Header 48 px at y 8 (Normal: logo + title, then Edit, Settings, Power; Edit: small "Edit home" title, + Add, Done; Page: Back + title).
-- **The logo in the header** (`Title.tsx`, every look): its four tiles stand for the four categories. On Home all four are lit; on a category's page the lights run together into its tile. The lights take the look's accent; Dot has three white and one in the accent, like the tray icon, and only that one on a page.
+- **The logo in the header** (`Title.tsx`, every look): its four tiles stand for the four categories. On Home all four are lit; on a category's page the lights run together into its tile. The lights take the look's accent; Dot has three white and one in the accent, like the tray icon; they all move in the accent, and turn white once back in place.
 - **Power menu** (`PowerMenu.tsx`): the header's power button opens a tray with Lock, Sleep, Screen off (only on PCs that don't sleep with their screen), Sign out, Restart, Shut down and Quit Traywise. The three that close apps ask once, on the button itself.
+- **A tile with a choice** (`choice` in a module's `index.ts`: Windows shortcuts, System monitor): Add tiles has one entry for it, and its tray lists what it can show as chips under the live preview; the arrows go through the sizes. What the board already has is dimmed. The resize button opens the same tray to switch the tile to something else.
+- **Focus's page:** one sentence on what it does, the saved lengths, Focus for and Then rest for as − 25 min +, and Start. While it runs, only the time, where it is in the cycle, and Pause, Skip and Stop. The rest is under Options.
 - **Status under the title** (Settings › Appearance, on by default): what matters on that page now: the date, the output and volume, the battery and power mode, the network, Keep awake.
 - **On a page, the cards are in order of use:** Volume mixer, Audio devices, Now playing · Displays, Power, System monitor · Wi-Fi, Bluetooth · Keep awake, Focus, Clock.
 - **Settings:** one line a setting: the name at the left, a small control at the right, and an (i) for what needs explaining. A paragraph under a setting is a sign that it should be simpler.
