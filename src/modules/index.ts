@@ -53,6 +53,9 @@ export type ModuleUi = {
   /** The tiles it offers for the home board, by kind: a name, and the sizes it comes in, smallest
    *  first (the gallery swipes through them). Plain data, so listing them doesn't load the module. */
   tiles: Record<string, TileInfo>;
+  /** Its tiles are one tile that can show different things (a page to open, a reading): Add tiles and the
+   *  resize button list them to pick from. Each can be on the board once. */
+  choice?: boolean;
   /** Draws one of its tiles. */
   Tiles: LazyExoticComponent<ComponentType<TileProps>>;
   /** Its own page, opened from its tiles. Quick toggles has none. */

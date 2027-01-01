@@ -597,6 +597,7 @@ button.tile-title:hover {
 }
 .gallery-fit {
   position: relative;
+  margin: auto;
 }
 .gallery-board {
   width: max-content;
@@ -635,6 +636,25 @@ button.tile-title:hover {
   font-size: 12px;
   color: rgb(var(--ink) / 0.65);
   text-align: center;
+}
+/* What a tile with a choice can show: as many to a row as fit. */
+.gallery-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.gallery-choices button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.gallery-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-self: stretch;
+  gap: 8px;
 }
 .gallery-action {
   align-self: stretch;

@@ -465,7 +465,7 @@ export function Board({ tiles, open, editing, auto, onChange, onChangeTile, onLo
                   <button
                     className="tile-badge tile-resize"
                     aria-label={`Change ${name}, now ${label}`}
-                    title="Change size or look"
+                    title="Change this tile"
                     onClick={() => onChangeTile(t)}
                   >
                     {RESIZE}

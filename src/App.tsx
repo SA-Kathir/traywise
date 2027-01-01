@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commands, events, type ModuleId, type Settings } from "./bindings";
-import { categories, modules, tileModule, type Category, type Size } from "./modules";
+import { categories, modules, tileModule, type Category } from "./modules";
 import { AddTiles, ChangeTile } from "./shell/AddTiles";
 import { add, moveToPage, pack, resize, type Placed } from "./shell/board";
 import { Guard } from "./shell/Guard";
@@ -21,6 +21,7 @@ import "./shell/liquid.css";
 import "./shell/dot.css";
 import "./shell/glass.css";
 import "./shell/glass-widgets.css";
+import type { TileOption } from "./shell/options";
 import { PowerMenu } from "./shell/PowerMenu";
 import { trackGlassShapes } from "./shell/glassShapes";
 import { trackPresses } from "./shell/press";
@@ -232,6 +233,9 @@ function App() {
   /** `next` with the tiles of modules that are off, which aren't shown but come back with their module. */
   const withHidden = (next: Placed[][]) =>
     next.map((p, i) => [...p, ...(settings.pages?.[i] ?? []).filter((t) => !enabled.includes(tileModule(t.id)))]);
+  /** The tile just added or changed, with what it shows (the two-reading tile). */
+  const withReadings = (board: Placed[], id: string, readings?: TileOption["readings"]) =>
+    board.map((t) => (t.id === id ? { ...t, readings: readings ?? null } : t));
   // Every change to the board is saved straight away, on the page on screen unless `at` says another.
   const setBoard = (board: Placed[], at = current) => save({ ...settings, pages: withHidden(pages.map((p, i) => (i === at ? board : p))) });
   /** Saves the pages and shows page `show`. */
@@ -442,9 +446,9 @@ function App() {
         <AddTiles
           enabled={enabled}
           tiles={pages.flat()}
-          onAdd={(id, size: Size) => {
+          onAdd={({ id, size, readings }) => {
             const [w, h] = size.split("x").map(Number);
-            setBoard(add(tiles, id, w, h, auto));
+            setBoard(withReadings(add(tiles, id, w, h, auto), id, readings));
             setAdding(false);
             // It may land below what's on screen.
             requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
@@ -456,9 +460,10 @@ function App() {
       {editHome && changing && tiles.some((t) => t.id === changing) && (
         <ChangeTile
           tile={tiles.find((t) => t.id === changing)!}
-          onPick={({ id, size }) => {
+          tiles={pages.flat()}
+          onPick={({ id, size, readings }) => {
             const [w, h] = size.split("x").map(Number);
-            setBoard(resize(tiles, changing, w, h, auto, id));
+            setBoard(withReadings(resize(tiles, changing, w, h, auto, id), id, readings));
             setChanging(null);
           }}
           onClose={() => setChanging(null)}
